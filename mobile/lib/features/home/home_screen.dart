@@ -99,6 +99,26 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ),
+          const SizedBox(height: 14),
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(20),
+              onTap: () => context.push('/salah'),
+              title: Text(
+                'Salah Revision (Private & Optional)',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              subtitle: Text(
+                'Optional personal suggestions per prayer · Never shared',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              trailing: const Icon(
+                Icons.lock_outline_rounded,
+                size: 18,
+                color: AppColors.deepForest,
+              ),
+            ),
+          ),
         ],
       ),
     );

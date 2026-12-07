@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\PortionController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\QuranController;
 use App\Http\Controllers\Api\V1\RevisionController;
+use App\Http\Controllers\Api\V1\SalahRevisionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -44,5 +45,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/revisions/dashboard', [RevisionController::class, 'dashboard']);
         Route::post('/revisions/{schedule}/complete', [RevisionController::class, 'complete']);
+
+        Route::get('/salah-revisions', [SalahRevisionController::class, 'index']);
+        Route::post('/salah-revisions/plan', [SalahRevisionController::class, 'plan']);
+        Route::post('/salah-revisions/log', [SalahRevisionController::class, 'log']);
     });
 });

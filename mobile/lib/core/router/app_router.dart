@@ -14,6 +14,7 @@ import '../../features/journey/journey_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/revision/presentation/revision_dashboard_screen.dart';
+import '../../features/salah/presentation/salah_revision_screen.dart';
 import '../../features/session/guided_session_screen.dart';
 import 'main_shell.dart';
 
@@ -72,6 +73,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/revisions',
         builder: (context, state) => const RevisionDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/salah',
+        builder: (context, state) => const SalahRevisionScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

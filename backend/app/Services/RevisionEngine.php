@@ -306,4 +306,66 @@ class RevisionEngine
             return $schedule->fresh('surah');
         });
     }
+
+    /**
+     * Apply voluntary Salah revision feedback:
+     * - 'needs_practice' raises priority (increments lapse_count, sets last_quality='weak', due today).
+     * - 'recited_in_salah' / 'recited_outside_salah' gives light credit (+1 day if due today, never full replacement).
+     */
+    public function applySalahFeedback(
+        int $userId,
+        int $surahId,
+        int $startAyah,
+        int $endAyah,
+        string $type,
+        ?Carbon $today = null
+    ): ?RevisionSchedule {
+        $today = ($today ?? now())->copy()->startOfDay();
+
+        if ($type === 'needs_practice') {
+            $schedule = RevisionSchedule::query()->firstOrNew([
+                'user_id' => $userId,
+                'surah_id' => $surahId,
+                'start_ayah' => $startAyah,
+                'end_ayah' => $endAyah,
+            ]);
+
+            $schedule->fill([
+                'category' => $schedule->exists ? $schedule->category : 'recent_revision',
+                'due_date' => $today->toDateString(),
+                'interval_days' => $schedule->exists ? max(1, (int) floor($schedule->interval_days * 0.5)) : 1,
+                'ease_factor' => $schedule->exists ? max(1.3, round($schedule->ease_factor - 0.15, 2)) : 2.0,
+                'lapse_count' => ($schedule->exists ? $schedule->lapse_count : 0) + 1,
+                'consecutive_strong' => 0,
+                'last_quality' => 'weak',
+                'completion_status' => 'pending',
+                'last_reviewed_at' => now(),
+            ]);
+            $schedule->save();
+
+            return $schedule;
+        }
+
+        if (in_array($type, ['recited_in_salah', 'recited_outside_salah'], true)) {
+            $schedule = RevisionSchedule::query()
+                ->where('user_id', $userId)
+                ->where('surah_id', $surahId)
+                ->where('start_ayah', $startAyah)
+                ->where('end_ayah', $endAyah)
+                ->first();
+
+            if ($schedule) {
+                $updates = ['last_reviewed_at' => now()];
+                // Light revision credit only: nudge due_date by +1 day if currently due, never replacing full intervals.
+                if ($schedule->due_date->lte($today)) {
+                    $updates['due_date'] = $today->copy()->addDay()->toDateString();
+                }
+                $schedule->update($updates);
+            }
+
+            return $schedule;
+        }
+
+        return null;
+    }
 }
