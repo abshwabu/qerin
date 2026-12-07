@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\PortionController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\QuranController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -11,10 +13,18 @@ Route::prefix('v1')->group(function () {
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
         Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
-        Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/surahs', [QuranController::class, 'surahs']);
+    Route::get('/surahs/{id}/ayahs', [QuranController::class, 'ayahs']);
+    Route::get('/portions/suggest', [PortionController::class, 'suggest']);
+
+    Route::middleware('auth:sanctum')->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
         });
     });
+
+    Route::get('/surahs', [QuranController::class, 'surahs']);
+    Route::get('/surahs/{id}/ayahs', [QuranController::class, 'ayahs']);
+    Route::get('/portions/suggest', [PortionController::class, 'suggest']);
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/profile', [ProfileController::class, 'show']);

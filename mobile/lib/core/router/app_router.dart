@@ -8,6 +8,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/community/community_screen.dart';
 import '../../features/hifz/hifz_screen.dart';
+import '../../features/hifz/surah_reader_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/journey/journey_screen.dart';
 import '../../features/profile/profile_screen.dart';
@@ -69,6 +70,25 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/hifz',
                 builder: (context, state) => const HifzScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'surah/:id',
+                    builder: (context, state) {
+                      final id = int.parse(state.pathParameters['id']!);
+                      final start = int.tryParse(
+                        state.uri.queryParameters['start'] ?? '',
+                      );
+                      final end = int.tryParse(
+                        state.uri.queryParameters['end'] ?? '',
+                      );
+                      return SurahReaderScreen(
+                        surahNumber: id,
+                        startAyah: start,
+                        endAyah: end,
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),
