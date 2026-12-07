@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\OnboardingController;
 use App\Http\Controllers\Api\V1\PortionController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\QuranController;
+use App\Http\Controllers\Api\V1\RevisionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -40,5 +41,8 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/sessions/today', [MemorizationSessionController::class, 'today']);
         Route::post('/sessions/complete', [MemorizationSessionController::class, 'complete']);
+
+        Route::get('/revisions/dashboard', [RevisionController::class, 'dashboard']);
+        Route::post('/revisions/{schedule}/complete', [RevisionController::class, 'complete']);
     });
 });

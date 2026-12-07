@@ -69,19 +69,52 @@ class LocalMemorizationSessions extends Table {
   Set<Column> get primaryKey => {clientSessionId};
 }
 
+/// Offline-first revision schedule entries.
+class LocalRevisionSchedules extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get surahId => integer()();
+  IntColumn get startAyah => integer()();
+  IntColumn get endAyah => integer()();
+  TextColumn get category => text().withDefault(const Constant('new_hifz'))();
+  DateTimeColumn get dueDate => dateTime()();
+  IntColumn get intervalDays => integer().withDefault(const Constant(1))();
+  RealColumn get easeFactor => real().withDefault(const Constant(2.0))();
+  IntColumn get lapseCount => integer().withDefault(const Constant(0))();
+  IntColumn get consecutiveStrong => integer().withDefault(const Constant(0))();
+  TextColumn get lastQuality => text().nullable()();
+  TextColumn get completionStatus =>
+      text().withDefault(const Constant('pending'))();
+  DateTimeColumn get lastReviewedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+}
+
+/// Offline-first revision completion logs pending sync.
+class LocalRevisionLogs extends Table {
+  TextColumn get clientLogId => text()();
+  IntColumn get scheduleId => integer()();
+  TextColumn get quality => text()();
+  DateTimeColumn get reviewedAt => dateTime()();
+  DateTimeColumn get syncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {clientLogId};
+}
+
 @DriftDatabase(
   tables: [
     CachedUserProfiles,
     AppPreferences,
     HifzProgressLogs,
     LocalMemorizationSessions,
+    LocalRevisionSchedules,
+    LocalRevisionLogs,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   Future<String?> getPreference(String key) async {
     final row = await (select(appPreferences)
@@ -153,6 +186,23 @@ class AppDatabase extends _$AppDatabase {
         .write(
       LocalMemorizationSessionsCompanion(syncedAt: Value(DateTime.now())),
     );
+  }
+
+  Future<List<LocalRevisionSchedule>> getLocalRevisionSchedules() {
+    return (select(localRevisionSchedules)
+          ..where((t) => t.deletedAt.isNull()))
+        .get();
+  }
+
+  Future<void> replaceLocalRevisionSchedules(
+    List<LocalRevisionSchedulesCompanion> rows,
+  ) async {
+    await transaction(() async {
+      await delete(localRevisionSchedules).go();
+      for (final row in rows) {
+        await into(localRevisionSchedules).insert(row);
+      }
+    });
   }
 }
 

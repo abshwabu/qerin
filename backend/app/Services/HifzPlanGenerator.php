@@ -42,9 +42,10 @@ class HifzPlanGenerator
             };
 
             if ($memorizedSurahIds !== []) {
+                $revisionEngine = app(RevisionEngine::class);
                 $surahs = Surah::query()->whereIn('id', $memorizedSurahIds)->get();
                 foreach ($surahs as $surah) {
-                    MemorizationRecord::query()->firstOrCreate(
+                    $record = MemorizationRecord::query()->firstOrCreate(
                         [
                             'user_id' => $user->id,
                             'surah_id' => $surah->id,
@@ -58,6 +59,7 @@ class HifzPlanGenerator
                             'review_count' => 0,
                         ]
                     );
+                    $revisionEngine->syncFromMemorizationRecord($record, 'moderate');
                 }
             }
 

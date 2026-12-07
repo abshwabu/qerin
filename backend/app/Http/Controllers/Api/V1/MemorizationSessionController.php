@@ -13,6 +13,7 @@ use App\Models\MemorizationRecord;
 use App\Models\MemorizationSession;
 use App\Models\Portion;
 use App\Models\Surah;
+use App\Services\RevisionEngine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -189,6 +190,10 @@ class MemorizationSessionController extends Controller
             );
 
             $record->increment('review_count');
+
+            if (! $isNotMemorized) {
+                app(RevisionEngine::class)->syncFromMemorizationRecord($record, $quality, $completedAt);
+            }
 
             return [$session, $record->fresh()];
         });

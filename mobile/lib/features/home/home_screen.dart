@@ -79,23 +79,23 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.homePlaceholderTitle,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    plan != null
-                        ? 'Memorized in library: ${plan.memorizedCount} surahs · Revision: ${plan.revisionPreference}'
-                        : l10n.homePlaceholderDesc,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(20),
+              onTap: () => context.push('/revisions'),
+              title: Text(
+                'Spaced-Repetition Revision',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              subtitle: Text(
+                plan != null
+                    ? 'Memorized in library: ${plan.memorizedCount} surahs · Revision: ${plan.revisionPreference}'
+                    : l10n.homePlaceholderDesc,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              trailing: const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 16,
+                color: AppColors.deepForest,
               ),
             ),
           ),
