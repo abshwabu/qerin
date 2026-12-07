@@ -3,6 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
 
+class SharedMilestone {
+  const SharedMilestone({required this.key, required this.title});
+
+  final String key;
+  final String title;
+}
+
 class PartnerOverview {
   const PartnerOverview({
     this.partnershipId,
@@ -25,7 +32,7 @@ class PartnerOverview {
   final bool? completedSessionToday;
   final int? activeDaysLast7;
   final int? activeDaysLast30;
-  final List<String> sharedMilestones;
+  final List<SharedMilestone> sharedMilestones;
   final List<Map<String, dynamic>> checkins;
 }
 
@@ -77,7 +84,13 @@ class CommunityRepository {
         statusMap?['consistency_summary'] as Map<String, dynamic>?;
     final milestones =
         (statusMap?['shared_milestones'] as List<dynamic>? ?? [])
-            .map((e) => (e as Map<String, dynamic>)['title'].toString())
+            .map((e) {
+              final m = e as Map<String, dynamic>;
+              return SharedMilestone(
+                key: (m['key'] ?? '').toString(),
+                title: (m['title'] ?? '').toString(),
+              );
+            })
             .toList();
     final checkins = (body['checkins'] as List<dynamic>? ?? [])
         .cast<Map<String, dynamic>>();

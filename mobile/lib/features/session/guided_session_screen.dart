@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
 
+import '../../core/localization/l10n_helpers.dart';
 import '../../core/theme/app_colors.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
 import '../quran/presentation/quran_reader_widget.dart';
@@ -24,17 +26,6 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
   bool _confirmedSelfTested = false;
   String? _recallQuality;
   bool _submitting = false;
-
-  static const _stepTitles = [
-    '1. Today’s Portion',
-    '2. Listen to Recitation',
-    '3. Read & Repeat',
-    '4. Memorize Line by Line',
-    '5. Connect Lines Together',
-    '6. Recite Without Looking',
-    '7. Test Whole Portion',
-    '8. Self-Assess & Complete',
-  ];
 
   @override
   void initState() {
@@ -98,22 +89,36 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
     }
   }
 
+  String _stepTitle(AppLocalizations l10n, int step) {
+    return switch (step) {
+      1 => l10n.sessionStep1,
+      2 => l10n.sessionStep2,
+      3 => l10n.sessionStep3,
+      4 => l10n.sessionStep4,
+      5 => l10n.sessionStep5,
+      6 => l10n.sessionStep6,
+      7 => l10n.sessionStep7,
+      _ => l10n.sessionStep8,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final session = _session;
     if (session == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Hifz Session')),
-        body: const Center(child: Text('No portion available')),
+        appBar: AppBar(title: Text(l10n.sessionTitle)),
+        body: Center(child: Text(l10n.sessionNoPortion)),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_stepTitles[_step - 1]),
+        title: Text(_stepTitle(l10n, _step)),
         actions: [
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 16),
@@ -136,14 +141,18 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
             backgroundColor: AppColors.warmSandLight,
             color: AppColors.deepForest,
           ),
-          Expanded(child: _buildStepBody(context, session)),
-          _buildFooter(context),
+          Expanded(child: _buildStepBody(context, l10n, session)),
+          _buildFooter(context, l10n),
         ],
       ),
     );
   }
 
-  Widget _buildStepBody(BuildContext context, ActiveSessionData session) {
+  Widget _buildStepBody(
+    BuildContext context,
+    AppLocalizations l10n,
+    ActiveSessionData session,
+  ) {
     switch (_step) {
       case 1:
         return ListView(
@@ -159,15 +168,18 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${session.surah.number}. ${session.surah.nameTransliteration}',
+                    '${session.surah.number}. ${localizedSurahName(context, nameTransliteration: session.surah.nameTransliteration, nameArabic: session.surah.nameArabic, surahNumber: session.surah.number)}',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           color: AppColors.warmSand,
                         ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Ayahs ${session.startAyah}–${session.endAyah}'
-                    '${session.lineReference != null ? ' · ${session.lineReference}' : ''}',
+                    l10n.ayahRangeLabel(
+                      localizeLineReference(l10n, session.lineReference ?? ''),
+                      session.startAyah,
+                      session.endAyah,
+                    ),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.offWhite,
                         ),
@@ -177,7 +189,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              'Take a calm breath. Read the portion once to orient yourself.',
+              l10n.sessionOrientHint,
               style: Theme.of(context).textTheme.bodyLarge,
             ),
           ],
@@ -196,7 +208,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
                 onChanged: (v) {
                   setState(() => _checklist[ayah.numberInSurah] = v == true);
                 },
-                title: Text('Ayah ${ayah.verseKey}'),
+                title: Text(l10n.ayahLabel(ayah.verseKey)),
                 subtitle: Text(
                   ayah.textUthmani,
                   textDirection: TextDirection.rtl,
@@ -229,7 +241,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
     }
   }
 
-  Widget _buildFooter(BuildContext context) {
+  Widget _buildFooter(BuildContext context, AppLocalizations l10n) {
     if (_step == 8) return const SizedBox.shrink();
 
     return Container(
@@ -244,7 +256,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
             Expanded(
               child: OutlinedButton(
                 onPressed: () => _goToStep(_step - 1),
-                child: const Text('Back'),
+                child: Text(l10n.sessionBack),
               ),
             ),
           if (_step > 1) const SizedBox(width: 12),
@@ -252,7 +264,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
             flex: 2,
             child: FilledButton(
               onPressed: () => _goToStep(_step + 1),
-              child: const Text('Next Step'),
+              child: Text(l10n.sessionNextStep),
             ),
           ),
         ],
@@ -291,16 +303,18 @@ class GuidedSessionCompletionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Honest self-assessment',
+          l10n.honestSelfAssessment,
           style: Theme.of(context).textTheme.displayMedium,
         ),
         const SizedBox(height: 8),
         Text(
-          'No pressure. If it is not memorized yet, it will stay as your gentle target tomorrow.',
+          l10n.honestSelfAssessmentDesc,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 20),
@@ -309,18 +323,18 @@ class GuidedSessionCompletionPanel extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           value: confirmedAttempted,
           onChanged: (v) => onConfirmedAttemptedChanged(v == true),
-          title: const Text('I attempted memorizing this portion'),
+          title: Text(l10n.confirmAttemptedLabel),
         ),
         CheckboxListTile(
           key: const Key('confirm_self_tested_checkbox'),
           contentPadding: EdgeInsets.zero,
           value: confirmedSelfTested,
           onChanged: (v) => onConfirmedSelfTestedChanged(v == true),
-          title: const Text('I self-tested without looking'),
+          title: Text(l10n.confirmSelfTestedLabel),
         ),
         const SizedBox(height: 20),
         Text(
-          'How did recall feel?',
+          l10n.howDidRecallFeel,
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
@@ -328,11 +342,11 @@ class GuidedSessionCompletionPanel extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final option in const [
-              ('strong', 'Strong'),
-              ('moderate', 'Moderate'),
-              ('weak', 'Weak'),
-              ('not_memorized', 'Not memorized'),
+            for (final option in [
+              ('strong', l10n.qualityStrong),
+              ('moderate', l10n.qualityModerate),
+              ('weak', l10n.qualityWeak),
+              ('not_memorized', l10n.qualityNotMemorized),
             ])
               ChoiceChip(
                 key: Key('quality_${option.$1}'),
@@ -355,7 +369,7 @@ class GuidedSessionCompletionPanel extends StatelessWidget {
                     color: AppColors.offWhite,
                   ),
                 )
-              : const Text('Complete Session'),
+              : Text(l10n.completeSessionButton),
         ),
       ],
     );

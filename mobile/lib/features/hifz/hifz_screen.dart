@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
 
+import '../../core/localization/l10n_helpers.dart';
 import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -58,7 +59,11 @@ class HifzScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '${suggested.lineReference} · Ayahs ${suggested.startAyah}–${suggested.endAyah}',
+                          l10n.ayahRangeLabel(
+                            localizeLineReference(l10n, suggested.lineReference),
+                            suggested.startAyah,
+                            suggested.endAyah,
+                          ),
                           style:
                               Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     color: AppColors.offWhite,
@@ -89,11 +94,25 @@ class HifzScreen extends ConsumerWidget {
                         ),
                       ),
                       title: Text(
-                        surah.nameTransliteration,
+                        localizedSurahName(
+                          context,
+                          nameTransliteration: surah.nameTransliteration,
+                          nameArabic: surah.nameArabic,
+                          surahNumber: surah.number,
+                        ),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       subtitle: Text(
-                        '${surah.nameEnglish} · ${surah.ayahCount} ayahs · p.${surah.pageStart}',
+                        isEnglishLocale(context)
+                            ? l10n.surahSubtitle(
+                                surah.nameEnglish,
+                                surah.ayahCount,
+                                surah.pageStart,
+                              )
+                            : l10n.surahCountPage(
+                                surah.ayahCount,
+                                surah.pageStart,
+                              ),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: AppColors.inkMuted,
                             ),

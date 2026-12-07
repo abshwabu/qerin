@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hifz_companion/core/storage/quran_database.dart';
 import 'package:hifz_companion/features/quran/presentation/quran_audio_controller.dart';
 import 'package:hifz_companion/features/quran/presentation/quran_reader_widget.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
 
 void main() {
   const sampleAyahs = [
@@ -44,6 +45,8 @@ void main() {
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: QuranReaderWidget(
               surahNumber: 112,

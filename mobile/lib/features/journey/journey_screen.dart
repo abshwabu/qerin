@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
 
+import '../../core/localization/l10n_helpers.dart';
 import '../../core/theme/app_colors.dart';
 import 'data/journey_repository.dart';
 
@@ -61,27 +62,25 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(20),
                     children: [
-                      _buildTotalsRow(context, data.totals),
+                      _buildTotalsRow(context, l10n, data.totals),
                       const SizedBox(height: 24),
                       Text(
-                        '114-Surah Memorization Map',
+                        l10n.journeySurahMapTitle,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 10),
                       _buildSurahMap(context, data.surahMap),
                       const SizedBox(height: 24),
                       Text(
-                        'Milestones (${data.milestones.length})',
+                        l10n.journeyMilestonesTitle(data.milestones.length),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 10),
                       if (data.milestones.isEmpty)
-                        const Card(
+                        Card(
                           child: Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text(
-                              'Your milestones will appear here as you take steady steps.',
-                            ),
+                            padding: const EdgeInsets.all(16),
+                            child: Text(l10n.journeyMilestonesEmpty),
                           ),
                         )
                       else
@@ -101,8 +100,20 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
                                     foregroundColor: AppColors.deepForest,
                                     child: Icon(Icons.auto_awesome_rounded),
                                   ),
-                                  title: Text(m.title),
-                                  subtitle: Text(m.description),
+                                  title: Text(
+                                    localizeMilestoneTitle(
+                                      l10n,
+                                      m.key,
+                                      m.title,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    localizeMilestoneDescription(
+                                      l10n,
+                                      m.key,
+                                      m.description,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -110,7 +121,9 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
                         ),
                       const SizedBox(height: 24),
                       Text(
-                        'Consistency History (${data.consistencyDates.length} days)',
+                        l10n.journeyConsistencyTitle(
+                          data.consistencyDates.length,
+                        ),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 10),
@@ -132,7 +145,11 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
     );
   }
 
-  Widget _buildTotalsRow(BuildContext context, JourneyTotals totals) {
+  Widget _buildTotalsRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    JourneyTotals totals,
+  ) {
     Widget stat(String label, int value) {
       return Expanded(
         child: Card(
@@ -161,11 +178,11 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
 
     return Row(
       children: [
-        stat('Surahs', totals.memorizedSurahs),
+        stat(l10n.statSurahs, totals.memorizedSurahs),
         const SizedBox(width: 10),
-        stat('Ayahs', totals.memorizedAyahs),
+        stat(l10n.statAyahs, totals.memorizedAyahs),
         const SizedBox(width: 10),
-        stat('Lines', totals.memorizedLines),
+        stat(l10n.statLines, totals.memorizedLines),
       ],
     );
   }

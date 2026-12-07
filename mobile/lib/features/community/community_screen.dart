@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
 
+import '../../core/localization/l10n_helpers.dart';
 import '../../core/theme/app_colors.dart';
 import 'data/community_repository.dart';
 
@@ -77,18 +78,18 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   if (_overview.partnershipId == null)
-                    _buildUnpairedView(context)
+                    _buildUnpairedView(context, l10n)
                   else if (_overview.status == 'pending')
-                    _buildPendingView(context)
+                    _buildPendingView(context, l10n)
                   else
-                    _buildActivePartnerView(context),
+                    _buildActivePartnerView(context, l10n),
                 ],
               ),
             ),
     );
   }
 
-  Widget _buildUnpairedView(BuildContext context) {
+  Widget _buildUnpairedView(BuildContext context, AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -99,13 +100,11 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Accountability Partner',
+                  l10n.partnerTitle,
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Private by default. Your partner only sees whether you completed a session today and your streak-free consistency summary — never Salah data or recall details.',
-                ),
+                Text(l10n.partnerPrivacyDesc),
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: () async {
@@ -114,7 +113,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                         .createInvite();
                     await _load();
                   },
-                  child: const Text('Create Invite Code'),
+                  child: Text(l10n.createInviteCode),
                 ),
               ],
             ),
@@ -128,15 +127,15 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Have an invite code?',
+                  l10n.haveInviteCode,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _inviteCodeController,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Enter 8-character invite code',
+                  decoration: InputDecoration(
+                    labelText: l10n.enterInviteCode,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -150,7 +149,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                     _inviteCodeController.clear();
                     await _load();
                   },
-                  child: const Text('Pair with Partner'),
+                  child: Text(l10n.pairWithPartner),
                 ),
               ],
             ),
@@ -160,7 +159,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
     );
   }
 
-  Widget _buildPendingView(BuildContext context) {
+  Widget _buildPendingView(BuildContext context, AppLocalizations l10n) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -168,7 +167,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Share your invite code',
+              l10n.shareInviteCodeTitle,
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 12),
@@ -180,14 +179,14 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                   ),
             ),
             const SizedBox(height: 12),
-            const Text('Waiting for your partner to accept.'),
+            Text(l10n.waitingForPartner),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildActivePartnerView(BuildContext context) {
+  Widget _buildActivePartnerView(BuildContext context, AppLocalizations l10n) {
     final id = _overview.partnershipId!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,7 +201,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _overview.partnerName ?? 'Your Partner',
+                _overview.partnerName ?? l10n.yourPartnerFallback,
                 style: Theme.of(context)
                     .textTheme
                     .headlineMedium
@@ -210,7 +209,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Completed session today: ${_overview.completedSessionToday == true ? "Yes" : "Not yet"}',
+                _overview.completedSessionToday == true
+                    ? l10n.completedTodayYes
+                    : l10n.completedTodayNo,
                 style: Theme.of(context)
                     .textTheme
                     .bodyLarge
@@ -218,7 +219,10 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Consistency: ${_overview.activeDaysLast7 ?? 0} days (7d) · ${_overview.activeDaysLast30 ?? 0} days (30d)',
+                l10n.consistencySummaryLine(
+                  _overview.activeDaysLast7 ?? 0,
+                  _overview.activeDaysLast30 ?? 0,
+                ),
                 style: Theme.of(context)
                     .textTheme
                     .bodyMedium
@@ -231,7 +235,9 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                   children: _overview.sharedMilestones
                       .map(
                         (m) => Chip(
-                          label: Text(m),
+                          label: Text(
+                            localizeMilestoneTitle(l10n, m.key, m.title),
+                          ),
                           backgroundColor: AppColors.warmSandLight,
                         ),
                       )
@@ -244,8 +250,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
         const SizedBox(height: 20),
         TextField(
           controller: _messageController,
-          decoration: const InputDecoration(
-            labelText: 'Optional note for your partner',
+          decoration: InputDecoration(
+            labelText: l10n.optionalNoteForPartner,
           ),
         ),
         const SizedBox(height: 12),
@@ -256,30 +262,30 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
             FilledButton(
               onPressed: () => _sendAction(
                 'encouragement',
-                'May Allah bless your Hifz today!',
+                l10n.sendEncouragement,
               ),
-              child: const Text('Send Encouragement'),
+              child: Text(l10n.sendEncouragement),
             ),
             OutlinedButton(
               onPressed: () => _sendAction(
                 'weekly_checkin',
-                'Assalamu alaykum — how is your week going?',
+                l10n.weeklyCheckin,
               ),
-              child: const Text('Weekly Check-In'),
+              child: Text(l10n.weeklyCheckin),
             ),
             OutlinedButton(
               onPressed: () => _sendAction(
                 'help_me_return',
-                'Please keep me in your dua, I am easing back in.',
+                l10n.helpMeReturn,
               ),
-              child: const Text('Help Me Return'),
+              child: Text(l10n.helpMeReturn),
             ),
           ],
         ),
         const SizedBox(height: 20),
         SwitchListTile(
-          title: const Text('Share my milestones with partner'),
-          subtitle: const Text('Off by default. Salah & recall stay private.'),
+          title: Text(l10n.shareMyMilestones),
+          subtitle: Text(l10n.shareMyMilestonesSubtitle),
           value: _overview.shareMyMilestones,
           onChanged: (v) async {
             await ref.read(communityRepositoryProvider).updatePrivacy(v);
@@ -295,7 +301,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                   await ref.read(communityRepositoryProvider).unpair(id);
                   await _load();
                 },
-                child: const Text('Unpair'),
+                child: Text(l10n.unpairAction),
               ),
             ),
             const SizedBox(width: 12),
@@ -307,7 +313,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                       .block(id, reason: 'User blocked');
                   await _load();
                 },
-                child: const Text('Block & Report'),
+                child: Text(l10n.blockAndReport),
               ),
             ),
           ],

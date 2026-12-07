@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
 
+import '../../core/localization/l10n_helpers.dart';
 import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -46,13 +48,17 @@ class SurahReaderScreen extends ConsumerWidget {
         if (surah == null) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: Text('Surah not found')),
+            body: Center(
+              child: Text(AppLocalizations.of(context).surahNotFound),
+            ),
           );
         }
 
         return Scaffold(
           appBar: AppBar(
-            title: Text('${surah.number}. ${surah.nameTransliteration}'),
+            title: Text(
+              '${surah.number}. ${localizedSurahName(context, nameTransliteration: surah.nameTransliteration, nameArabic: surah.nameArabic, surahNumber: surah.number)}',
+            ),
             actions: [
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 16),

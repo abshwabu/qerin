@@ -35,7 +35,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  Future<void> _requestRestBreak() async {
+  String _localizedSessionTime(AppLocalizations l10n, String key) {
+    return switch (key) {
+      'fajr' => l10n.prayerFajr,
+      'dhuhr' => l10n.prayerDhuhr,
+      'asr' => l10n.prayerAsr,
+      'maghrib' => l10n.prayerMaghrib,
+      'isha' => l10n.prayerIsha,
+      _ => l10n.sessionCustom,
+    };
+  }
+
+  String _localizedPreference(AppLocalizations l10n, String pref) {
+    return switch (pref) {
+      'light' => l10n.prefLight,
+      'intensive' => l10n.prefIntensive,
+      _ => l10n.prefBalanced,
+    };
+  }
+
+  Future<void> _requestRestBreak(AppLocalizations l10n) async {
     final days = await showModalBottomSheet<int>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -46,20 +65,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Take a temporary break',
+                l10n.restBreakTitle,
                 style: Theme.of(ctx).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Your progress and milestones stay completely safe while expectations pause.',
-              ),
+              Text(l10n.restBreakDesc),
               const SizedBox(height: 16),
               for (final d in const [3, 7, 14])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(ctx, d),
-                    child: Text('Rest for $d days'),
+                    child: Text(l10n.restForDays(d)),
                   ),
                 ),
             ],
@@ -107,7 +124,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 border: Border.all(color: AppColors.warmSand),
               ),
               child: Text(
-                'Resting gently until ${recovery.restEndsAt}. Your progress is safe.',
+                l10n.restingBanner(recovery.restEndsAt ?? ''),
                 style: Theme.of(context)
                     .textTheme
                     .bodyMedium
@@ -124,8 +141,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      recovery.message ??
-                          "You missed a session. That is okay. Let's take a small step today.",
+                      l10n.recoveryDefaultMessage,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 14),
@@ -135,19 +151,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       children: [
                         OutlinedButton(
                           onPressed: () => context.push('/revisions'),
-                          child: const Text('Short revision'),
+                          child: Text(l10n.recoveryShortRevision),
                         ),
                         OutlinedButton(
                           onPressed: () => context.go('/community'),
-                          child: const Text('Message partner'),
+                          child: Text(l10n.recoveryMessagePartner),
                         ),
                         OutlinedButton(
                           onPressed: () => context.go('/profile'),
-                          child: const Text('Adjust commitment'),
+                          child: Text(l10n.recoveryAdjustCommitment),
                         ),
                         OutlinedButton(
-                          onPressed: _requestRestBreak,
-                          child: const Text('Request a break'),
+                          onPressed: () => _requestRestBreak(l10n),
+                          child: Text(l10n.recoveryRequestBreak),
                         ),
                       ],
                     ),
@@ -175,7 +191,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 8),
                 Text(
                   plan != null
-                      ? '${plan.dailyLines} lines · ${plan.dailyMinutes} min · after ${plan.sessionTime}'
+                      ? l10n.homePlanSummary(
+                          plan.dailyLines,
+                          plan.dailyMinutes,
+                          _localizedSessionTime(l10n, plan.sessionTime),
+                        )
                       : l10n.homeDailyCommitmentDesc,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.offWhite.withValues(alpha: 0.85),
@@ -197,7 +217,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     foregroundColor: AppColors.deepForest,
                   ),
                   onPressed: () => context.push('/session'),
-                  child: const Text('Continue Hifz'),
+                  child: Text(l10n.continueHifz),
                 ),
               ],
             ),
@@ -208,12 +228,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               contentPadding: const EdgeInsets.all(20),
               onTap: () => context.push('/revisions'),
               title: Text(
-                'Spaced-Repetition Revision',
+                l10n.revisionCardTitle,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               subtitle: Text(
                 plan != null
-                    ? 'Memorized in library: ${plan.memorizedCount} surahs · Revision: ${plan.revisionPreference}'
+                    ? l10n.revisionCardSubtitle(
+                        plan.memorizedCount,
+                        _localizedPreference(l10n, plan.revisionPreference),
+                      )
                     : l10n.homePlaceholderDesc,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -230,11 +253,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               contentPadding: const EdgeInsets.all(20),
               onTap: () => context.push('/salah'),
               title: Text(
-                'Salah Revision (Private & Optional)',
+                l10n.salahCardTitle,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               subtitle: Text(
-                'Optional personal suggestions per prayer · Never shared',
+                l10n.salahCardSubtitle,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               trailing: const Icon(

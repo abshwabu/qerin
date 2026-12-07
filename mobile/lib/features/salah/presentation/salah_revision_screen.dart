@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
 
+import '../../../core/localization/l10n_helpers.dart';
 import '../../../core/storage/quran_database.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/salah_repository.dart';
@@ -16,14 +18,6 @@ class SalahRevisionScreen extends ConsumerStatefulWidget {
 class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
   SalahOverview? _overview;
   bool _loading = true;
-
-  static const _prayers = [
-    ('fajr', 'Fajr'),
-    ('dhuhr', 'Dhuhr'),
-    ('asr', 'Asr'),
-    ('maghrib', 'Maghrib'),
-    ('isha', 'Isha'),
-  ];
 
   @override
   void initState() {
@@ -45,8 +39,7 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
       if (mounted) {
         setState(() {
           _overview = const SalahOverview(
-            note:
-                'Optional personal suggestions — not requirements. Never shared.',
+            note: '',
             suggestions: {},
             plannedByPrayer: {},
           );
@@ -67,8 +60,10 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
         itemBuilder: (_, idx) {
           final s = surahs[idx];
           return ListTile(
-            title: Text('${s.number}. ${s.nameTransliteration}'),
-            subtitle: Text('${s.ayahCount} ayahs'),
+            title: Text(
+              '${s.number}. ${localizedSurahName(ctx, nameTransliteration: s.nameTransliteration, nameArabic: s.nameArabic, surahNumber: s.number)}',
+            ),
+            subtitle: Text('${s.ayahCount}'),
             trailing: Text(s.nameArabic),
             onTap: () => Navigator.pop(ctx, s),
           );
@@ -87,7 +82,8 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
     }
   }
 
-  Future<void> _logAction({
+  Future<void> _logAction(
+    AppLocalizations l10n, {
     required String prayer,
     required String type,
     required int surahId,
@@ -103,19 +99,25 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
         );
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Saved privately. No streaks, no pressure.'),
-        ),
+        SnackBar(content: Text(l10n.salahSavedPrivately)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final overview = _overview;
+    final prayers = [
+      ('fajr', l10n.prayerFajr),
+      ('dhuhr', l10n.prayerDhuhr),
+      ('asr', l10n.prayerAsr),
+      ('maghrib', l10n.prayerMaghrib),
+      ('isha', l10n.prayerIsha),
+    ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Salah Revision')),
+      appBar: AppBar(title: Text(l10n.salahRevisionTitle)),
       body: _loading || overview == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -137,7 +139,7 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          overview.note,
+                          l10n.salahDefaultNote,
                           style: Theme.of(context)
                               .textTheme
                               .bodyMedium
@@ -148,7 +150,7 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                ..._prayers.map((entry) {
+                ...prayers.map((entry) {
                   final key = entry.$1;
                   final label = entry.$2;
                   final planned = overview.plannedByPrayer[key];
@@ -160,10 +162,10 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                       planned?.startAyah ?? suggestion?.startAyah ?? 1;
                   final endAyah = planned?.endAyah ?? suggestion?.endAyah ?? 4;
                   final title = planned != null
-                      ? '${planned.surahName ?? 'Surah ${planned.surahId}'} (${planned.startAyah}–${planned.endAyah})'
+                      ? '${localizedSurahName(context, nameTransliteration: planned.surahName, nameArabic: planned.surahNameArabic, surahNumber: planned.surahId)} (${planned.startAyah}–${planned.endAyah})'
                       : suggestion != null
-                          ? '${suggestion.surahName} (${suggestion.startAyah}–${suggestion.endAyah})'
-                          : 'Tap to choose an optional portion';
+                          ? '${localizedSurahName(context, nameTransliteration: suggestion.surahName, nameArabic: suggestion.surahNameArabic, surahNumber: suggestion.surahId)} (${suggestion.startAyah}–${suggestion.endAyah})'
+                          : l10n.salahChoosePrompt;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 14),
@@ -183,7 +185,9 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                                 TextButton(
                                   onPressed: () => _pickSurahForPrayer(key),
                                   child: Text(
-                                    planned != null ? 'Change' : 'Choose',
+                                    planned != null
+                                        ? l10n.changeAction
+                                        : l10n.chooseAction,
                                   ),
                                 ),
                               ],
@@ -195,7 +199,10 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                             if (planned == null && suggestion != null) ...[
                               const SizedBox(height: 4),
                               Text(
-                                suggestion.suggestionLabel,
+                                localizeSalahSuggestionLabel(
+                                  l10n,
+                                  suggestion.suggestionLabel,
+                                ),
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -206,33 +213,36 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                               children: [
                                 OutlinedButton(
                                   onPressed: () => _logAction(
+                                    l10n,
                                     prayer: key,
                                     type: 'recited_in_salah',
                                     surahId: surahId,
                                     startAyah: startAyah,
                                     endAyah: endAyah,
                                   ),
-                                  child: const Text('Recited in Salah'),
+                                  child: Text(l10n.recitedInSalah),
                                 ),
                                 OutlinedButton(
                                   onPressed: () => _logAction(
+                                    l10n,
                                     prayer: key,
                                     type: 'recited_outside_salah',
                                     surahId: surahId,
                                     startAyah: startAyah,
                                     endAyah: endAyah,
                                   ),
-                                  child: const Text('Recited outside Salah'),
+                                  child: Text(l10n.recitedOutsideSalah),
                                 ),
                                 OutlinedButton(
                                   onPressed: () => _logAction(
+                                    l10n,
                                     prayer: key,
                                     type: 'needs_practice',
                                     surahId: surahId,
                                     startAyah: startAyah,
                                     endAyah: endAyah,
                                   ),
-                                  child: const Text('Needs additional practice'),
+                                  child: Text(l10n.needsAdditionalPractice),
                                 ),
                               ],
                             ),

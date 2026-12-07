@@ -46,7 +46,9 @@ class ProfileScreen extends ConsumerWidget {
                       backgroundColor: AppColors.warmSandLight,
                       side: const BorderSide(color: AppColors.warmSand),
                       label: Text(
-                        l10n.profileDailyGoal(plan?.dailyMinutes ?? user.dailyGoalMinutes),
+                        l10n.profileDailyGoal(
+                          plan?.dailyMinutes ?? user.dailyGoalMinutes,
+                        ),
                         style: const TextStyle(color: AppColors.deepForest),
                       ),
                     ),
@@ -57,7 +59,7 @@ class ProfileScreen extends ConsumerWidget {
           if (plan != null) ...[
             const SizedBox(height: 24),
             Text(
-              'Daily Commitment',
+              l10n.dailyCommitmentTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
@@ -67,13 +69,22 @@ class ProfileScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Daily Time'),
+                    Text(l10n.dailyTimeLabel),
                     const SizedBox(height: 8),
                     SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment(value: 10, label: Text('10 min')),
-                        ButtonSegment(value: 15, label: Text('15 min')),
-                        ButtonSegment(value: 20, label: Text('20 min')),
+                      segments: [
+                        ButtonSegment(
+                          value: 10,
+                          label: Text(l10n.minutesShort(10)),
+                        ),
+                        ButtonSegment(
+                          value: 15,
+                          label: Text(l10n.minutesShort(15)),
+                        ),
+                        ButtonSegment(
+                          value: 20,
+                          label: Text(l10n.minutesShort(20)),
+                        ),
                       ],
                       selected: {plan.dailyMinutes},
                       onSelectionChanged: (s) {
@@ -83,13 +94,22 @@ class ProfileScreen extends ConsumerWidget {
                       },
                     ),
                     const SizedBox(height: 16),
-                    const Text('Daily Lines'),
+                    Text(l10n.dailyLinesLabel),
                     const SizedBox(height: 8),
                     SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment(value: 3, label: Text('3 lines')),
-                        ButtonSegment(value: 4, label: Text('4 lines')),
-                        ButtonSegment(value: 5, label: Text('5 lines')),
+                      segments: [
+                        ButtonSegment(
+                          value: 3,
+                          label: Text(l10n.linesShort(3)),
+                        ),
+                        ButtonSegment(
+                          value: 4,
+                          label: Text(l10n.linesShort(4)),
+                        ),
+                        ButtonSegment(
+                          value: 5,
+                          label: Text(l10n.linesShort(5)),
+                        ),
                       ],
                       selected: {plan.dailyLines},
                       onSelectionChanged: (s) {
@@ -99,13 +119,22 @@ class ProfileScreen extends ConsumerWidget {
                       },
                     ),
                     const SizedBox(height: 16),
-                    const Text('Revision Preference'),
+                    Text(l10n.revisionPreferenceLabel),
                     const SizedBox(height: 8),
                     SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'light', label: Text('Light')),
-                        ButtonSegment(value: 'balanced', label: Text('Balanced')),
-                        ButtonSegment(value: 'intensive', label: Text('Intensive')),
+                      segments: [
+                        ButtonSegment(
+                          value: 'light',
+                          label: Text(l10n.prefLight),
+                        ),
+                        ButtonSegment(
+                          value: 'balanced',
+                          label: Text(l10n.prefBalanced),
+                        ),
+                        ButtonSegment(
+                          value: 'intensive',
+                          label: Text(l10n.prefIntensive),
+                        ),
                       ],
                       selected: {plan.revisionPreference},
                       onSelectionChanged: (s) {
@@ -121,13 +150,13 @@ class ProfileScreen extends ConsumerWidget {
           ],
           const SizedBox(height: 24),
           Text(
-            'Reciter',
+            l10n.reciterLabel,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: reciter.slug,
-            decoration: const InputDecoration(labelText: 'Preferred Reciter'),
+            decoration: InputDecoration(labelText: l10n.preferredReciterLabel),
             items: availableReciters
                 .map(
                   (r) => DropdownMenuItem<String>(
@@ -159,7 +188,7 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
           Text(
-            'Notifications & Quiet Hours',
+            l10n.notificationsTitle,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 10),
@@ -170,10 +199,10 @@ class ProfileScreen extends ConsumerWidget {
             builder: (context, snapshot) {
               final prefs = snapshot.data;
               if (prefs == null) {
-                return const Card(
+                return Card(
                   child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Notification preferences load when online.'),
+                    padding: const EdgeInsets.all(16),
+                    child: Text(l10n.notificationsLoadHint),
                   ),
                 );
               }
@@ -181,21 +210,21 @@ class ProfileScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     SwitchListTile(
-                      title: const Text('Session reminder'),
+                      title: Text(l10n.sessionReminderLabel),
                       value: prefs.sessionReminderEnabled,
                       onChanged: (v) => ref
                           .read(communityRepositoryProvider)
                           .updateNotificationPrefs(sessionReminderEnabled: v),
                     ),
                     SwitchListTile(
-                      title: const Text('Due-revision reminder'),
+                      title: Text(l10n.revisionReminderLabel),
                       value: prefs.revisionReminderEnabled,
                       onChanged: (v) => ref
                           .read(communityRepositoryProvider)
                           .updateNotificationPrefs(revisionReminderEnabled: v),
                     ),
                     SwitchListTile(
-                      title: const Text('Partner encouragement'),
+                      title: Text(l10n.partnerEncouragementLabel),
                       value: prefs.partnerEncouragementEnabled,
                       onChanged: (v) => ref
                           .read(communityRepositoryProvider)
@@ -204,9 +233,12 @@ class ProfileScreen extends ConsumerWidget {
                           ),
                     ),
                     ListTile(
-                      title: const Text('Quiet hours'),
+                      title: Text(l10n.quietHoursLabel),
                       subtitle: Text(
-                        '${prefs.quietHoursStart} – ${prefs.quietHoursEnd} · Max 2 reminders/day',
+                        l10n.quietHoursSubtitle(
+                          prefs.quietHoursStart,
+                          prefs.quietHoursEnd,
+                        ),
                       ),
                     ),
                   ],

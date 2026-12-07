@@ -150,10 +150,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       initialValue: _dailyGoalMinutes,
                       decoration:
                           InputDecoration(labelText: l10n.dailyGoalLabel),
-                      items: const [
-                        DropdownMenuItem(value: 10, child: Text('10 min')),
-                        DropdownMenuItem(value: 15, child: Text('15 min')),
-                        DropdownMenuItem(value: 20, child: Text('20 min')),
+                      items: [
+                        DropdownMenuItem(
+                            value: 10, child: Text(l10n.minutesShort(10))),
+                        DropdownMenuItem(
+                            value: 15, child: Text(l10n.minutesShort(15))),
+                        DropdownMenuItem(
+                            value: 20, child: Text(l10n.minutesShort(20))),
                       ],
                       onChanged: (val) {
                         if (val != null) setState(() => _dailyGoalMinutes = val);

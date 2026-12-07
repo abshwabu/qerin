@@ -41,6 +41,7 @@ class SalahEntry {
     required this.startAyah,
     required this.endAyah,
     this.surahName,
+    this.surahNameArabic,
   });
 
   final int id;
@@ -50,6 +51,7 @@ class SalahEntry {
   final int startAyah;
   final int endAyah;
   final String? surahName;
+  final String? surahNameArabic;
 
   factory SalahEntry.fromJson(Map<String, dynamic> json) {
     final surah = json['surah'] as Map<String, dynamic>?;
@@ -61,6 +63,7 @@ class SalahEntry {
       startAyah: (json['start_ayah'] as num).toInt(),
       endAyah: (json['end_ayah'] as num).toInt(),
       surahName: surah?['name_transliteration'] as String?,
+      surahNameArabic: surah?['name_arabic'] as String?,
     );
   }
 }

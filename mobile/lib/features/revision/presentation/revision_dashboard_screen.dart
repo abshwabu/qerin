@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
 
+import '../../../core/localization/l10n_helpers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../plan/presentation/hifz_plan_controller.dart';
 import '../data/revision_repository.dart';
@@ -41,7 +43,10 @@ class _RevisionDashboardScreenState
     }
   }
 
-  Future<void> _rateRevision(RevisionItem item) async {
+  Future<void> _rateRevision(
+    AppLocalizations l10n,
+    RevisionItem item,
+  ) async {
     final quality = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -52,15 +57,15 @@ class _RevisionDashboardScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '${item.surahName ?? 'Surah ${item.surahId}'} (${item.startAyah}–${item.endAyah})',
+                '${localizedSurahName(context, nameTransliteration: item.surahName, nameArabic: item.surahNameArabic, surahNumber: item.surahId)} (${item.startAyah}–${item.endAyah})',
                 style: Theme.of(ctx).textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
-              for (final opt in const [
-                ('strong', 'Strong'),
-                ('moderate', 'Moderate'),
-                ('weak', 'Weak'),
-                ('not_memorized', 'Not memorized'),
+              for (final opt in [
+                ('strong', l10n.qualityStrong),
+                ('moderate', l10n.qualityModerate),
+                ('weak', l10n.qualityWeak),
+                ('not_memorized', l10n.qualityNotMemorized),
               ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -85,10 +90,11 @@ class _RevisionDashboardScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final data = _data;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Revision Dashboard')),
+      appBar: AppBar(title: Text(l10n.revisionDashboardTitle)),
       body: _loading || data == null
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -96,36 +102,41 @@ class _RevisionDashboardScreenState
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  _buildProgressCard(context, data),
+                  _buildProgressCard(context, l10n, data),
                   const SizedBox(height: 24),
                   _buildSection(
                     context,
-                    title: 'Due Today (${data.dueToday.length})',
+                    l10n,
+                    title: l10n.dueTodayTitle(data.dueToday.length),
                     items: data.dueToday,
-                    emptyText: 'All caught up for today.',
+                    emptyText: l10n.dueTodayEmpty,
                     allowReview: true,
                   ),
                   const SizedBox(height: 20),
                   _buildSection(
                     context,
-                    title: 'Weak Portions (${data.weakPortions.length})',
+                    l10n,
+                    title: l10n.weakPortionsTitle(data.weakPortions.length),
                     items: data.weakPortions,
-                    emptyText: 'No weak portions right now.',
+                    emptyText: l10n.weakPortionsEmpty,
                   ),
                   const SizedBox(height: 20),
                   _buildSection(
                     context,
-                    title:
-                        'Recently Memorized (${data.recentlyMemorized.length})',
+                    l10n,
+                    title: l10n.recentlyMemorizedTitle(
+                      data.recentlyMemorized.length,
+                    ),
                     items: data.recentlyMemorized,
-                    emptyText: 'No recent memorization items yet.',
+                    emptyText: l10n.recentlyMemorizedEmpty,
                   ),
                   const SizedBox(height: 20),
                   _buildSection(
                     context,
-                    title: 'Long-Term Revision (${data.longTerm.length})',
+                    l10n,
+                    title: l10n.longTermRevisionTitle(data.longTerm.length),
                     items: data.longTerm,
-                    emptyText: 'Long-term items will appear as intervals grow.',
+                    emptyText: l10n.longTermRevisionEmpty,
                   ),
                 ],
               ),
@@ -133,7 +144,11 @@ class _RevisionDashboardScreenState
     );
   }
 
-  Widget _buildProgressCard(BuildContext context, RevisionDashboardData data) {
+  Widget _buildProgressCard(
+    BuildContext context,
+    AppLocalizations l10n,
+    RevisionDashboardData data,
+  ) {
     final progress = data.dailyCap > 0
         ? (data.completedTodayCount / data.dailyCap).clamp(0.0, 1.0)
         : 0.0;
@@ -148,7 +163,7 @@ class _RevisionDashboardScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Today’s Revision Progress',
+            l10n.todaysRevisionProgress,
             style: Theme.of(context)
                 .textTheme
                 .titleLarge
@@ -156,8 +171,8 @@ class _RevisionDashboardScreenState
           ),
           const SizedBox(height: 8),
           Text(
-            '${data.completedTodayCount} / ${data.dailyCap} portions reviewed'
-            '${data.backlogSpreadDays > 0 ? ' · Backlog gently spread over ${data.backlogSpreadDays} days' : ''}',
+            '${l10n.revisionProgressSummary(data.completedTodayCount, data.dailyCap)}'
+            '${data.backlogSpreadDays > 0 ? l10n.revisionBacklogSpread(data.backlogSpreadDays) : ''}',
             style: Theme.of(context)
                 .textTheme
                 .bodyMedium
@@ -175,7 +190,8 @@ class _RevisionDashboardScreenState
   }
 
   Widget _buildSection(
-    BuildContext context, {
+    BuildContext context,
+    AppLocalizations l10n, {
     required String title,
     required List<RevisionItem> items,
     required String emptyText,
@@ -206,15 +222,18 @@ class _RevisionDashboardScreenState
                     '/hifz/surah/${item.surahId}?start=${item.startAyah}&end=${item.endAyah}',
                   ),
                   title: Text(
-                    '${item.surahName ?? 'Surah ${item.surahId}'} · Ayahs ${item.startAyah}–${item.endAyah}',
+                    '${localizedSurahName(context, nameTransliteration: item.surahName, nameArabic: item.surahNameArabic, surahNumber: item.surahId)} · ${item.startAyah}–${item.endAyah}',
                   ),
                   subtitle: Text(
-                    'Interval: ${item.intervalDays}d · ${item.category}',
+                    l10n.intervalCategoryLabel(
+                      item.intervalDays,
+                      localizeRevisionCategory(l10n, item.category),
+                    ),
                   ),
                   trailing: allowReview
                       ? TextButton(
-                          onPressed: () => _rateRevision(item),
-                          child: const Text('Review'),
+                          onPressed: () => _rateRevision(l10n, item),
+                          child: Text(l10n.reviewAction),
                         )
                       : null,
                 ),

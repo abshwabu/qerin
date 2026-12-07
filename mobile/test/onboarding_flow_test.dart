@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifz_companion/features/onboarding/onboarding_screen.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
 
 void main() {
   testWidgets('OnboardingScreen advances through 3 steps', (tester) async {
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: OnboardingScreen(),
         ),
       ),

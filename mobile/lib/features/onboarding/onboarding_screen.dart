@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
 
+import '../../core/localization/l10n_helpers.dart';
 import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
@@ -17,28 +19,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _submitting = false;
   String? _error;
 
-  // Step 1: Assessment
   String _level = 'beginner';
   bool _hasTeacher = false;
   String _socialMode = 'independent';
   final Set<int> _memorizedSurahIds = {};
   String _surahSearch = '';
 
-  // Step 2: Commitment
   int _dailyMinutes = 15;
   int _dailyLines = 3;
   String _sessionTime = 'fajr';
   final _customTimeController = TextEditingController();
   String _revisionPreference = 'balanced';
 
-  // Step 3: Pathway
   int? _startingSurahId;
 
   static const _defaultPathwayNumbers = [
-    112, 113, 114, // Al-Ikhlas, Al-Falaq, An-Nas
-    108, 103, 106, // Al-Kawthar, Al-Asr, Quraysh
-    109, 107, 105, // Al-Kafirun, Al-Ma'un, Al-Fil
-    104, 102, 101, // Al-Humazah, At-Takathur, Al-Qari'ah
+    112, 113, 114,
+    108, 103, 106,
+    109, 107, 105,
+    104, 102, 101,
   ];
 
   @override
@@ -77,13 +76,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
+  String _localizedPreference(AppLocalizations l10n, String pref) {
+    return switch (pref) {
+      'light' => l10n.prefLight,
+      'intensive' => l10n.prefIntensive,
+      _ => l10n.prefBalanced,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final quranDb = ref.watch(quranDatabaseProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Step ${_step + 1} of 3'),
+        title: Text(l10n.onboardingStepOf(_step + 1)),
         leading: _step > 0
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
@@ -115,9 +123,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: switch (_step) {
-                      0 => _buildAssessmentStep(context, surahs),
-                      1 => _buildCommitmentStep(context),
-                      _ => _buildPathwayStep(context, surahs),
+                      0 => _buildAssessmentStep(context, l10n, surahs),
+                      1 => _buildCommitmentStep(context, l10n),
+                      _ => _buildPathwayStep(context, l10n, surahs),
                     },
                   ),
                 ),
@@ -142,7 +150,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               color: AppColors.offWhite,
                             ),
                           )
-                        : Text(_step < 2 ? 'Continue' : 'Begin My Plan'),
+                        : Text(
+                            _step < 2
+                                ? l10n.onboardingContinue
+                                : l10n.onboardingBeginPlan,
+                          ),
                   ),
                 ),
               ],
@@ -155,6 +167,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _buildAssessmentStep(
     BuildContext context,
+    AppLocalizations l10n,
     List<QuranSurahRow> surahs,
   ) {
     final filtered = surahs.where((s) {
@@ -170,22 +183,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Your starting point',
+          l10n.onboardingAssessmentTitle,
           style: Theme.of(context).textTheme.displayMedium,
         ),
         const SizedBox(height: 8),
         Text(
-          'No deadlines, no shame. Tell us where you are today.',
+          l10n.onboardingAssessmentSubtitle,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 24),
-        Text('Current level', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          l10n.onboardingCurrentLevel,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'beginner', label: Text('Beginner')),
-            ButtonSegment(value: 'intermediate', label: Text('Intermediate')),
-            ButtonSegment(value: 'advanced', label: Text('Advanced')),
+          segments: [
+            ButtonSegment(value: 'beginner', label: Text(l10n.levelBeginner)),
+            ButtonSegment(
+              value: 'intermediate',
+              label: Text(l10n.levelIntermediate),
+            ),
+            ButtonSegment(value: 'advanced', label: Text(l10n.levelAdvanced)),
           ],
           selected: {_level},
           onSelectionChanged: (s) => setState(() => _level = s.first),
@@ -193,32 +212,38 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const SizedBox(height: 20),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('I have a teacher or Ustadha/Ustadh'),
+          title: Text(l10n.onboardingHasTeacher),
           value: _hasTeacher,
           onChanged: (v) => setState(() => _hasTeacher = v),
         ),
         const SizedBox(height: 12),
-        Text('How you prefer to learn', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          l10n.onboardingSocialMode,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'independent', label: Text('Independent')),
-            ButtonSegment(value: 'partner', label: Text('Partner')),
-            ButtonSegment(value: 'group', label: Text('Group')),
+          segments: [
+            ButtonSegment(
+              value: 'independent',
+              label: Text(l10n.modeIndependent),
+            ),
+            ButtonSegment(value: 'partner', label: Text(l10n.modePartner)),
+            ButtonSegment(value: 'group', label: Text(l10n.modeGroup)),
           ],
           selected: {_socialMode},
           onSelectionChanged: (s) => setState(() => _socialMode = s.first),
         ),
         const SizedBox(height: 24),
         Text(
-          'Already-memorized surahs (${_memorizedSurahIds.length} selected)',
+          l10n.onboardingMemorizedCount(_memorizedSurahIds.length),
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),
         TextField(
-          decoration: const InputDecoration(
-            hintText: 'Search surah by name or number...',
-            prefixIcon: Icon(Icons.search),
+          decoration: InputDecoration(
+            hintText: l10n.onboardingSearchSurah,
+            prefixIcon: const Icon(Icons.search),
           ),
           onChanged: (v) => setState(() => _surahSearch = v),
         ),
@@ -237,8 +262,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               final checked = _memorizedSurahIds.contains(surah.id);
               return CheckboxListTile(
                 value: checked,
-                title: Text('${surah.number}. ${surah.nameTransliteration}'),
-                subtitle: Text(surah.nameEnglish),
+                title: Text(
+                  '${surah.number}. ${localizedSurahName(context, nameTransliteration: surah.nameTransliteration, nameArabic: surah.nameArabic, surahNumber: surah.number)}',
+                ),
+                subtitle: isEnglishLocale(context)
+                    ? Text(surah.nameEnglish)
+                    : null,
                 secondary: Text(surah.nameArabic),
                 onChanged: (val) {
                   setState(() {
@@ -257,57 +286,66 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _buildCommitmentStep(BuildContext context) {
+  Widget _buildCommitmentStep(BuildContext context, AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Your daily commitment',
+          l10n.onboardingCommitmentTitle,
           style: Theme.of(context).textTheme.displayMedium,
         ),
         const SizedBox(height: 8),
         Text(
-          'Small, steady steps. You can adjust this anytime without losing progress.',
+          l10n.onboardingCommitmentSubtitle,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 24),
-        Text('Daily time', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          l10n.dailyTimeLabel,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 10, label: Text('10 min')),
-            ButtonSegment(value: 15, label: Text('15 min')),
-            ButtonSegment(value: 20, label: Text('20 min')),
+          segments: [
+            ButtonSegment(value: 10, label: Text(l10n.minutesShort(10))),
+            ButtonSegment(value: 15, label: Text(l10n.minutesShort(15))),
+            ButtonSegment(value: 20, label: Text(l10n.minutesShort(20))),
           ],
           selected: {_dailyMinutes},
           onSelectionChanged: (s) => setState(() => _dailyMinutes = s.first),
         ),
         const SizedBox(height: 20),
-        Text('Daily target', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          l10n.onboardingDailyTarget,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 3, label: Text('3 lines')),
-            ButtonSegment(value: 4, label: Text('4 lines')),
-            ButtonSegment(value: 5, label: Text('5 lines')),
+          segments: [
+            ButtonSegment(value: 3, label: Text(l10n.linesShort(3))),
+            ButtonSegment(value: 4, label: Text(l10n.linesShort(4))),
+            ButtonSegment(value: 5, label: Text(l10n.linesShort(5))),
           ],
           selected: {_dailyLines},
           onSelectionChanged: (s) => setState(() => _dailyLines = s.first),
         ),
         const SizedBox(height: 20),
-        Text('Preferred session time', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          l10n.onboardingSessionTime,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final entry in const [
-              ('fajr', 'After Fajr'),
-              ('dhuhr', 'After Dhuhr'),
-              ('asr', 'After Asr'),
-              ('maghrib', 'After Maghrib'),
-              ('isha', 'After Isha'),
-              ('custom', 'Custom'),
+            for (final entry in [
+              ('fajr', l10n.afterPrayer(l10n.prayerFajr)),
+              ('dhuhr', l10n.afterPrayer(l10n.prayerDhuhr)),
+              ('asr', l10n.afterPrayer(l10n.prayerAsr)),
+              ('maghrib', l10n.afterPrayer(l10n.prayerMaghrib)),
+              ('isha', l10n.afterPrayer(l10n.prayerIsha)),
+              ('custom', l10n.sessionCustom),
             ])
               ChoiceChip(
                 label: Text(entry.$2),
@@ -320,19 +358,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _customTimeController,
-            decoration: const InputDecoration(
-              labelText: 'Custom time (e.g. 06:30 or Before sleep)',
-            ),
+            decoration: InputDecoration(labelText: l10n.customTimeHint),
           ),
         ],
         const SizedBox(height: 20),
-        Text('Revision preference', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          l10n.revisionPreferenceLabel,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'light', label: Text('Light')),
-            ButtonSegment(value: 'balanced', label: Text('Balanced')),
-            ButtonSegment(value: 'intensive', label: Text('Intensive')),
+          segments: [
+            ButtonSegment(value: 'light', label: Text(l10n.prefLight)),
+            ButtonSegment(value: 'balanced', label: Text(l10n.prefBalanced)),
+            ButtonSegment(value: 'intensive', label: Text(l10n.prefIntensive)),
           ],
           selected: {_revisionPreference},
           onSelectionChanged: (s) =>
@@ -344,6 +383,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _buildPathwayStep(
     BuildContext context,
+    AppLocalizations l10n,
     List<QuranSurahRow> surahs,
   ) {
     final byNumber = {for (final s in surahs) s.number: s};
@@ -357,29 +397,31 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Your suggested pathway',
+          l10n.onboardingPathwayTitle,
           style: Theme.of(context).textTheme.displayMedium,
         ),
         const SizedBox(height: 8),
         Text(
-          'A gentle Juz Amma path, or pick any surah to begin with.',
+          l10n.onboardingPathwaySubtitle,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 20),
         DropdownButtonFormField<int?>(
           initialValue: _startingSurahId,
-          decoration: const InputDecoration(
-            labelText: 'Starting surah (optional override)',
-          ),
+          decoration: InputDecoration(labelText: l10n.onboardingStartingSurah),
           items: [
-            const DropdownMenuItem<int?>(
+            DropdownMenuItem<int?>(
               value: null,
-              child: Text('Use suggested Juz Amma pathway'),
+              child: Text(l10n.onboardingUseDefaultPathway),
             ),
             ...surahs.map(
               (s) => DropdownMenuItem<int?>(
                 value: s.id,
-                child: Text('${s.number}. ${s.nameTransliteration} (${s.nameArabic})'),
+                child: Text(
+                  isArabicLocale(context)
+                      ? '${s.number}. ${s.nameArabic}'
+                      : '${s.number}. ${s.nameTransliteration} (${s.nameArabic})',
+                ),
               ),
             ),
           ],
@@ -393,20 +435,36 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$_dailyLines lines/day · $_dailyMinutes min · $_revisionPreference revision',
+                  l10n.onboardingPathwaySummary(
+                    _dailyLines,
+                    _dailyMinutes,
+                    _localizedPreference(l10n, _revisionPreference),
+                  ),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: AppColors.deepForest,
                       ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${_memorizedSurahIds.length} memorized surahs added to your revision library.',
+                  l10n.onboardingMemorizedSummary(_memorizedSurahIds.length),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 if (suggested.isNotEmpty) ...[
                   const Divider(height: 24),
                   Text(
-                    'Next up: ${suggested.take(6).map((s) => s.nameTransliteration).join(' → ')}',
+                    l10n.onboardingNextUp(
+                      suggested
+                          .take(6)
+                          .map(
+                            (s) => localizedSurahName(
+                              context,
+                              nameTransliteration: s.nameTransliteration,
+                              nameArabic: s.nameArabic,
+                              surahNumber: s.number,
+                            ),
+                          )
+                          .join(' → '),
+                    ),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],

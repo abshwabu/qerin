@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
 
 import '../../../core/storage/quran_database.dart';
 import '../../../core/theme/app_colors.dart';
@@ -77,6 +78,7 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final audioState = widget.enableAudioControls
         ? ref.watch(quranAudioControllerProvider)
         : const QuranAudioState();
@@ -85,7 +87,7 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
       color: AppColors.offWhite,
       child: Column(
         children: [
-          _buildReaderToolbar(context),
+          _buildReaderToolbar(context, l10n),
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -148,7 +150,10 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                             Row(
                               children: [
                                 Text(
-                                  'Page ${ayah.pageNumber} · Juz ${ayah.juzNumber}',
+                                  l10n.pageJuzLabel(
+                                    ayah.pageNumber,
+                                    ayah.juzNumber,
+                                  ),
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodySmall
@@ -184,7 +189,7 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                               border: Border.all(color: AppColors.border),
                             ),
                             child: Text(
-                              'Tap to reveal ayah ${ayah.numberInSurah}',
+                              l10n.tapToRevealAyah(ayah.numberInSurah),
                               style: Theme.of(context)
                                   .textTheme
                                   .bodyMedium
@@ -211,13 +216,14 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
               },
             ),
           ),
-          if (widget.enableAudioControls) _buildAudioBar(context, audioState),
+          if (widget.enableAudioControls)
+            _buildAudioBar(context, l10n, audioState),
         ],
       ),
     );
   }
 
-  Widget _buildReaderToolbar(BuildContext context) {
+  Widget _buildReaderToolbar(BuildContext context, AppLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: const BoxDecoration(
@@ -228,7 +234,7 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
         children: [
           IconButton(
             key: const Key('decrease_font_btn'),
-            tooltip: 'Decrease font size',
+            tooltip: l10n.decreaseFontSize,
             icon: const Icon(Icons.text_decrease_rounded),
             onPressed: _fontSize > 18
                 ? () => setState(() => _fontSize -= 2)
@@ -240,7 +246,7 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
           ),
           IconButton(
             key: const Key('increase_font_btn'),
-            tooltip: 'Increase font size',
+            tooltip: l10n.increaseFontSize,
             icon: const Icon(Icons.text_increase_rounded),
             onPressed: _fontSize < 38
                 ? () => setState(() => _fontSize += 2)
@@ -256,14 +262,18 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                   : Icons.visibility_off_outlined,
               size: 18,
             ),
-            label: Text(_hideAllText ? 'Show Text' : 'Hide Text'),
+            label: Text(_hideAllText ? l10n.showText : l10n.hideText),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildAudioBar(BuildContext context, QuranAudioState audioState) {
+  Widget _buildAudioBar(
+    BuildContext context,
+    AppLocalizations l10n,
+    QuranAudioState audioState,
+  ) {
     final controller = ref.read(quranAudioControllerProvider.notifier);
 
     return Container(
@@ -298,12 +308,16 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                     children: [
                       Text(
                         audioState.currentAyah != null
-                            ? 'Ayah ${audioState.currentAyah!.verseKey}'
-                            : 'Ready to play',
+                            ? l10n.ayahLabel(audioState.currentAyah!.verseKey)
+                            : l10n.readyToPlay,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                       Text(
-                        'Repeat ${audioState.currentRepeat}/${audioState.repeatPerAyah} · ${audioState.speed}x',
+                        l10n.repeatSpeedLabel(
+                          audioState.currentRepeat,
+                          audioState.repeatPerAyah,
+                          '${audioState.speed}',
+                        ),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: AppColors.inkMuted,
                             ),
@@ -312,14 +326,26 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                   ),
                 ),
                 PopupMenuButton<int>(
-                  tooltip: 'Repeat each ayah',
+                  tooltip: l10n.repeatRangeTooltip,
                   initialValue: audioState.repeatPerAyah,
                   onSelected: controller.setRepeatPerAyah,
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 1, child: Text('1x per ayah')),
-                    PopupMenuItem(value: 3, child: Text('3x per ayah')),
-                    PopupMenuItem(value: 5, child: Text('5x per ayah')),
-                    PopupMenuItem(value: 10, child: Text('10x per ayah')),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 1,
+                      child: Text(l10n.repeatPerAyahMenu(1)),
+                    ),
+                    PopupMenuItem(
+                      value: 3,
+                      child: Text(l10n.repeatPerAyahMenu(3)),
+                    ),
+                    PopupMenuItem(
+                      value: 5,
+                      child: Text(l10n.repeatPerAyahMenu(5)),
+                    ),
+                    PopupMenuItem(
+                      value: 10,
+                      child: Text(l10n.repeatPerAyahMenu(10)),
+                    ),
                   ],
                   child: Chip(
                     label: Text('${audioState.repeatPerAyah}x'),
@@ -328,7 +354,7 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                 ),
                 const SizedBox(width: 6),
                 IconButton(
-                  tooltip: 'Repeat range',
+                  tooltip: l10n.repeatRangeTooltip,
                   onPressed: controller.toggleRepeatRange,
                   icon: Icon(
                     Icons.repeat_rounded,
@@ -338,7 +364,7 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                   ),
                 ),
                 PopupMenuButton<double>(
-                  tooltip: 'Playback speed',
+                  tooltip: l10n.playbackSpeedTooltip,
                   initialValue: audioState.speed,
                   onSelected: controller.setSpeed,
                   itemBuilder: (_) => const [
@@ -358,8 +384,8 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                 const SizedBox(width: 4),
                 IconButton(
                   tooltip: audioState.isRangeCached
-                      ? 'Audio cached offline'
-                      : 'Cache audio offline',
+                      ? l10n.audioCachedTooltip
+                      : l10n.cacheAudioTooltip,
                   onPressed: audioState.isCaching || audioState.isRangeCached
                       ? null
                       : controller.cacheCurrentRange,
