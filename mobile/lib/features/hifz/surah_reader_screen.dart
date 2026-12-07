@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../quran/presentation/quran_reader_widget.dart';
 
 class SurahReaderScreen extends ConsumerWidget {
   const SurahReaderScreen({
@@ -68,62 +69,9 @@ class SurahReaderScreen extends ConsumerWidget {
               ),
             ],
           ),
-          body: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            itemCount: ayahs.length,
-            separatorBuilder: (_, __) => const Divider(
-              height: 32,
-              color: AppColors.border,
-            ),
-            itemBuilder: (context, index) {
-              final ayah = ayahs[index];
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.warmSandLight,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          ayah.verseKey,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: AppColors.deepForest,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                      ),
-                      Text(
-                        'Page ${ayah.pageNumber} · Juz ${ayah.juzNumber}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.inkMuted,
-                            ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: SelectableText(
-                      ayah.textUthmani,
-                      textAlign: TextAlign.right,
-                      style: AppTheme.quranTextStyle(
-                        fontSize: 26,
-                        height: 2.0,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+          body: QuranReaderWidget(
+            surahNumber: surah.number,
+            ayahs: ayahs,
           ),
         );
       },

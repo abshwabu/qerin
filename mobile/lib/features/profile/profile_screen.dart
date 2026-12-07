@@ -6,6 +6,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/language_selector.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
+import '../quran/domain/reciter.dart';
+import '../quran/presentation/reciter_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -15,6 +17,7 @@ class ProfileScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(authControllerProvider).valueOrNull;
     final plan = ref.watch(hifzPlanControllerProvider).valueOrNull;
+    final reciter = ref.watch(reciterControllerProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.profileTitle)),
@@ -115,6 +118,31 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ),
           ],
+          const SizedBox(height: 24),
+          Text(
+            'Reciter',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: reciter.slug,
+            decoration: const InputDecoration(labelText: 'Preferred Reciter'),
+            items: availableReciters
+                .map(
+                  (r) => DropdownMenuItem<String>(
+                    value: r.slug,
+                    child: Text('${r.name} (${r.nameArabic})'),
+                  ),
+                )
+                .toList(),
+            onChanged: (slug) {
+              if (slug != null) {
+                ref
+                    .read(reciterControllerProvider.notifier)
+                    .selectReciter(slug);
+              }
+            },
+          ),
           const SizedBox(height: 24),
           Text(
             l10n.languageLabel,
