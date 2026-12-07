@@ -165,6 +165,21 @@ class AppDatabase extends _$AppDatabase {
         .getSingleOrNull();
   }
 
+  Future<bool> hasCompletedSessionToday() async {
+    final now = DateTime.now();
+    final startOfDay = DateTime(now.year, now.month, now.day);
+    final startOfNextDay = startOfDay.add(const Duration(days: 1));
+    final rows = await (select(localMemorizationSessions)
+          ..where((t) =>
+              t.status.equals('completed') &
+              t.deletedAt.isNull() &
+              t.completedAt.isBiggerOrEqualValue(startOfDay) &
+              t.completedAt.isSmallerThanValue(startOfNextDay))
+          ..limit(1))
+        .get();
+    return rows.isNotEmpty;
+  }
+
   Future<void> upsertLocalSession(
     LocalMemorizationSessionsCompanion entry,
   ) async {

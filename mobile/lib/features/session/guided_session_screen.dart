@@ -81,6 +81,7 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
             confirmedSelfTested: _confirmedSelfTested,
             recallQuality: _recallQuality!,
           );
+      ref.invalidate(todayCommitmentCompletedProvider);
       if (mounted) {
         context.go('/home');
       }

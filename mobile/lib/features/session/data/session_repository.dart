@@ -237,6 +237,24 @@ class SessionRepository {
 
     await syncPendingSessions();
   }
+
+  Future<bool> isTodayCommitmentCompleted() async {
+    if (await _appDb.hasCompletedSessionToday()) {
+      return true;
+    }
+    try {
+      final resp = await _dio.get<Map<String, dynamic>>('/sessions/today');
+      final body = resp.data;
+      if (body != null &&
+          (body['completed_today'] == true ||
+              body['mode'] == 'completed_today')) {
+        return true;
+      }
+    } catch (_) {
+      // Offline or unauthenticated
+    }
+    return false;
+  }
 }
 
 final sessionRepositoryProvider = Provider<SessionRepository>((ref) {
@@ -245,4 +263,8 @@ final sessionRepositoryProvider = Provider<SessionRepository>((ref) {
     appDb: ref.watch(appDatabaseProvider),
     quranDb: ref.watch(quranDatabaseProvider),
   );
+});
+
+final todayCommitmentCompletedProvider = FutureProvider<bool>((ref) {
+  return ref.watch(sessionRepositoryProvider).isTodayCommitmentCompleted();
 });

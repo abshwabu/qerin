@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../journey/data/journey_repository.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
+import '../session/data/session_repository.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -98,6 +99,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(authControllerProvider).valueOrNull;
     final plan = ref.watch(hifzPlanControllerProvider).valueOrNull;
+    final completedToday =
+        ref.watch(todayCommitmentCompletedProvider).valueOrNull ?? false;
     final recovery = _recovery;
 
     return Scaffold(
@@ -172,56 +175,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 28),
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AppColors.deepForest,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.homeDailyCommitment,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        color: AppColors.warmSand,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  plan != null
-                      ? l10n.homePlanSummary(
-                          plan.dailyLines,
-                          plan.dailyMinutes,
-                          _localizedSessionTime(l10n, plan.sessionTime),
-                        )
-                      : l10n.homeDailyCommitmentDesc,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.offWhite.withValues(alpha: 0.85),
-                      ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا',
-                  textDirection: TextDirection.rtl,
-                  style: AppTheme.quranTextStyle(
-                    fontSize: 24,
-                    color: AppColors.offWhite,
+          if (!completedToday) ...[
+            const SizedBox(height: 28),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppColors.deepForest,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.homeDailyCommitment,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: AppColors.warmSand,
+                        ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.warmSand,
-                    foregroundColor: AppColors.deepForest,
+                  const SizedBox(height: 8),
+                  Text(
+                    plan != null
+                        ? l10n.homePlanSummary(
+                            plan.dailyLines,
+                            plan.dailyMinutes,
+                            _localizedSessionTime(l10n, plan.sessionTime),
+                          )
+                        : l10n.homeDailyCommitmentDesc,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.offWhite.withValues(alpha: 0.85),
+                        ),
                   ),
-                  onPressed: () => context.push('/session'),
-                  child: Text(l10n.continueHifz),
-                ),
-              ],
+                  const SizedBox(height: 20),
+                  Text(
+                    'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا',
+                    textDirection: TextDirection.rtl,
+                    style: AppTheme.quranTextStyle(
+                      fontSize: 24,
+                      color: AppColors.offWhite,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.warmSand,
+                      foregroundColor: AppColors.deepForest,
+                    ),
+                    onPressed: () => context.push('/session'),
+                    child: Text(l10n.continueHifz),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 24),
           Card(
             child: ListTile(

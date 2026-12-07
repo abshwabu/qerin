@@ -4,26 +4,87 @@ import 'package:go_router/go_router.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
 
 import '../../core/localization/l10n_helpers.dart';
+import '../../core/network/dio_client.dart';
 import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../session/data/session_repository.dart';
+
+class _SuggestedTarget {
+  const _SuggestedTarget({
+    required this.surahNumber,
+    required this.startAyah,
+    required this.endAyah,
+    required this.lineReference,
+  });
+
+  final int surahNumber;
+  final int startAyah;
+  final int endAyah;
+  final String lineReference;
+}
 
 class HifzScreen extends ConsumerWidget {
   const HifzScreen({super.key});
+
+  Future<(List<QuranSurahRow>, _SuggestedTarget?)> _loadData(
+    WidgetRef ref,
+    QuranDatabase db,
+  ) async {
+    final surahs = await db.getAllSurahs();
+    if (await ref.read(sessionRepositoryProvider).isTodayCommitmentCompleted()) {
+      return (surahs, null);
+    }
+    try {
+      final resp =
+          await ref.read(dioProvider).get<Map<String, dynamic>>('/sessions/today');
+      final body = resp.data;
+      if (body != null &&
+          (body['completed_today'] == true ||
+              body['mode'] == 'completed_today')) {
+        return (surahs, null);
+      }
+      final surahJson = body?['surah'] as Map<String, dynamic>?;
+      if (body != null && surahJson != null) {
+        return (
+          surahs,
+          _SuggestedTarget(
+            surahNumber: (surahJson['number'] as num).toInt(),
+            startAyah: (body['start_ayah'] as num?)?.toInt() ?? 1,
+            endAyah: (body['end_ayah'] as num?)?.toInt() ?? 1,
+            lineReference: (body['line_reference'] as String?) ?? '',
+          ),
+        );
+      }
+    } catch (_) {
+      // Offline or unauthenticated — fall back to local portion suggestion.
+    }
+
+    final portion = await db.suggestNextPortion();
+    return (
+      surahs,
+      portion != null
+          ? _SuggestedTarget(
+              surahNumber: portion.surahId,
+              startAyah: portion.startAyah,
+              endAyah: portion.endAyah,
+              lineReference: portion.lineReference,
+            )
+          : null,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final db = ref.watch(quranDatabaseProvider);
+    final completedToday =
+        ref.watch(todayCommitmentCompletedProvider).valueOrNull ?? false;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navHifz)),
-      body: FutureBuilder<(List<QuranSurahRow>, QuranPortionRow?)>(
-        future: () async {
-          final surahs = await db.getAllSurahs();
-          final portion = await db.suggestNextPortion();
-          return (surahs, portion);
-        }(),
+      body: FutureBuilder<(List<QuranSurahRow>, _SuggestedTarget?)>(
+        future: _loadData(ref, db),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -35,11 +96,11 @@ class HifzScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              if (suggested != null) ...[
+              if (!completedToday && suggested != null) ...[
                 InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => context.push(
-                    '/hifz/surah/${suggested.surahId}?start=${suggested.startAyah}&end=${suggested.endAyah}',
+                    '/hifz/surah/${suggested.surahNumber}?start=${suggested.startAyah}&end=${suggested.endAyah}',
                   ),
                   child: Container(
                     padding: const EdgeInsets.all(20),

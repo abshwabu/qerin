@@ -51,6 +51,26 @@ class MemorizationSessionController extends Controller
             ]);
         }
 
+        $completedToday = MemorizationSession::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'completed')
+            ->where('recall_quality', '!=', 'not_memorized')
+            ->whereDate('completed_at', Carbon::today())
+            ->exists();
+
+        if ($completedToday) {
+            return response()->json([
+                'mode' => 'completed_today',
+                'completed_today' => true,
+                'session' => null,
+                'surah' => null,
+                'start_ayah' => null,
+                'end_ayah' => null,
+                'line_reference' => null,
+                'ayahs' => [],
+            ]);
+        }
+
         // If user marked a portion as "not_memorized" (status: learning), keep it as today's target.
         $pendingRecord = MemorizationRecord::query()
             ->with('surah')
@@ -80,20 +100,42 @@ class MemorizationSessionController extends Controller
         // Otherwise pick next unmemorized portion along the user's HifzPlan pathway.
         $plan = $user->activeHifzPlan()->first();
         $pathwayIds = $plan?->pathway_surah_ids ?? [];
-        $memorizedSurahIds = MemorizationRecord::query()
+        $memorizedRecordsBySurah = MemorizationRecord::query()
             ->where('user_id', $user->id)
             ->where('status', 'memorized')
-            ->pluck('surah_id')
-            ->all();
+            ->get(['surah_id', 'start_ayah', 'end_ayah'])
+            ->groupBy('surah_id');
 
-        $targetSurahId = collect($pathwayIds)->first(fn ($id) => ! in_array($id, $memorizedSurahIds, true))
-            ?? ($pathwayIds[0] ?? Surah::query()->where('number', 112)->value('id'));
+        $portion = null;
+        foreach ($pathwayIds as $surahId) {
+            $surahRecords = $memorizedRecordsBySurah->get($surahId, collect());
+            $candidates = Portion::query()
+                ->with('surah')
+                ->where('surah_id', $surahId)
+                ->orderBy('sequence_order')
+                ->get();
 
-        $portion = Portion::query()
-            ->with('surah')
-            ->where('surah_id', $targetSurahId)
-            ->orderBy('sequence_order')
-            ->first();
+            $nextPortion = $candidates->first(function (Portion $candidate) use ($surahRecords): bool {
+                return ! $surahRecords->contains(function (MemorizationRecord $record) use ($candidate): bool {
+                    return $record->start_ayah <= $candidate->start_ayah
+                        && $record->end_ayah >= $candidate->end_ayah;
+                });
+            });
+
+            if ($nextPortion !== null) {
+                $portion = $nextPortion;
+                break;
+            }
+        }
+
+        if ($portion === null) {
+            $fallbackSurahId = $pathwayIds[0] ?? Surah::query()->where('number', 112)->value('id');
+            $portion = Portion::query()
+                ->with('surah')
+                ->where('surah_id', $fallbackSurahId)
+                ->orderBy('sequence_order')
+                ->first();
+        }
 
         $ayahs = $portion
             ? Ayah::query()
