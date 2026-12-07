@@ -1,0 +1,68 @@
+{
+  "@@locale": "en",
+  "appTitle": "Hifz Companion",
+  "tagline": "Small daily steps. Steady heart. Progress never lost.",
+  "navHome": "Home",
+  "navHifz": "Hifz",
+  "navCommunity": "Community",
+  "navJourney": "Journey",
+  "navProfile": "Profile",
+  "loginTitle": "Welcome back",
+  "loginSubtitle": "Continue your Quran memorization at your own pace.",
+  "registerTitle": "Begin your journey",
+  "registerSubtitle": "No deadlines. No shame. Just steady daily connection.",
+  "forgotPasswordTitle": "Reset password",
+  "forgotPasswordSubtitle": "Enter your email and we will send a reset link.",
+  "nameLabel": "Name",
+  "emailLabel": "Email",
+  "passwordLabel": "Password",
+  "confirmPasswordLabel": "Confirm Password",
+  "preferredLanguageLabel": "Preferred Language",
+  "dailyGoalLabel": "Daily Goal (minutes)",
+  "loginButton": "Sign In",
+  "registerButton": "Create Account",
+  "sendResetLinkButton": "Send Reset Link",
+  "forgotPasswordLink": "Forgot password?",
+  "noAccountPrompt": "New to Hifz Companion?",
+  "createAccountLink": "Create an account",
+  "haveAccountPrompt": "Already have an account?",
+  "signInLink": "Sign in",
+  "backToLogin": "Back to sign in",
+  "logoutButton": "Sign Out",
+  "languageLabel": "Language",
+  "languageEnglish": "English",
+  "languageArabic": "العربية",
+  "languageAmharic": "አማርኛ",
+  "homeGreeting": "As-salamu alaykum, {name}",
+  "@homeGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeDailyCommitment": "Today's gentle commitment",
+  "homeDailyCommitmentDesc": "3–5 lines · 10–20 minutes · At your own pace",
+  "homePlaceholderTitle": "Daily Sanctuary",
+  "homePlaceholderDesc": "Your daily memorization queue and Salah revision prompts will appear here.",
+  "hifzPlaceholderTitle": "Memorization & Revision",
+  "hifzPlaceholderDesc": "Spaced-repetition revision and new ayah lines will live here.",
+  "communityPlaceholderTitle": "Accountability Circle",
+  "communityPlaceholderDesc": "Connect gently with an accountability partner for mutual encouragement.",
+  "journeyPlaceholderTitle": "Your Journey",
+  "journeyPlaceholderDesc": "A calm record of every ayah you have touched. Progress is never deleted.",
+  "profileTitle": "Profile & Preferences",
+  "profileDailyGoal": "{minutes} min / day",
+  "@profileDailyGoal": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "resetLinkSent": "If an account exists for that email, a reset link has been sent.",
+  "fieldRequired": "This field is required",
+  "invalidEmail": "Please enter a valid email address",
+  "passwordTooShort": "Password must be at least 8 characters",
+  "passwordsDoNotMatch": "Passwords do not match"
+}

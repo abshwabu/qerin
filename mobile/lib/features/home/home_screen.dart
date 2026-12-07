@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hifz_companion/l10n/app_localizations.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../auth/presentation/auth_controller.dart';
+
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final user = ref.watch(authControllerProvider).valueOrNull;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.navHome)),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Text(
+            l10n.homeGreeting(user?.name ?? ''),
+            style: Theme.of(context).textTheme.displayMedium,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.tagline,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 28),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.deepForest,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.homeDailyCommitment,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        color: AppColors.warmSand,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.homeDailyCommitmentDesc,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.offWhite.withValues(alpha: 0.85),
+                      ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا',
+                  textDirection: TextDirection.rtl,
+                  style: AppTheme.quranTextStyle(
+                    fontSize: 24,
+                    color: AppColors.offWhite,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.homePlaceholderTitle,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.homePlaceholderDesc,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

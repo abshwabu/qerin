@@ -1,0 +1,16 @@
+.env
+.DS_Store
+*.log
+
+# Backend
+backend/database/*.sqlite
+backend/database/*.sqlite-journal
+
+# Mobile (Flutter)
+mobile/.dart_tool/
+mobile/.packages
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/android/.gradle/
+mobile/android/local.properties

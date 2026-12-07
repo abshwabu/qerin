@@ -1,0 +1,106 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+part 'app_database.g.dart';
+
+/// Cached authenticated user profile for offline-first startup.
+class CachedUserProfiles extends Table {
+  IntColumn get id => integer()();
+  TextColumn get name => text()();
+  TextColumn get email => text()();
+  TextColumn get preferredLanguage => text().withDefault(const Constant('en'))();
+  IntColumn get dailyGoalMinutes => integer().withDefault(const Constant(15))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Local app preferences (locale, etc.) stored offline.
+class AppPreferences extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+/// Offline memorization progress log.
+/// Progress is NEVER hard-deleted; soft-deletes use [deletedAt].
+class HifzProgressLogs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get userId => integer()();
+  IntColumn get surahNumber => integer()();
+  IntColumn get ayahNumber => integer()();
+  TextColumn get status => text().withDefault(const Constant('learning'))();
+  DateTimeColumn get lastReviewedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+}
+
+@DriftDatabase(tables: [CachedUserProfiles, AppPreferences, HifzProgressLogs])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase() : super(_openConnection());
+
+  @override
+  int get schemaVersion => 1;
+
+  Future<String?> getPreference(String key) async {
+    final row = await (select(appPreferences)
+          ..where((t) => t.key.equals(key)))
+        .getSingleOrNull();
+    return row?.value;
+  }
+
+  Future<void> setPreference(String key, String value) async {
+    await into(appPreferences).insertOnConflictUpdate(
+      AppPreferencesCompanion.insert(key: key, value: value),
+    );
+  }
+
+  Future<void> upsertUserProfile({
+    required int id,
+    required String name,
+    required String email,
+    required String preferredLanguage,
+    required int dailyGoalMinutes,
+  }) async {
+    await into(cachedUserProfiles).insertOnConflictUpdate(
+      CachedUserProfilesCompanion.insert(
+        id: Value(id),
+        name: name,
+        email: email,
+        preferredLanguage: Value(preferredLanguage),
+        dailyGoalMinutes: Value(dailyGoalMinutes),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<CachedUserProfile?> getCachedUserProfile() async {
+    return (select(cachedUserProfiles)..limit(1)).getSingleOrNull();
+  }
+
+  Future<void> clearCachedUserProfiles() async {
+    await delete(cachedUserProfiles).go();
+  }
+}
+
+LazyDatabase _openConnection() {
+  return LazyDatabase(() async {
+    final dbFolder = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dbFolder.path, 'hifz_companion.sqlite'));
+    return NativeDatabase.createInBackground(file);
+  });
+}
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
