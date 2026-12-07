@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/presentation/auth_controller.dart';
+import '../plan/presentation/hifz_plan_controller.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -13,6 +15,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(authControllerProvider).valueOrNull;
+    final plan = ref.watch(hifzPlanControllerProvider).valueOrNull;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navHome)),
@@ -46,7 +49,9 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  l10n.homeDailyCommitmentDesc,
+                  plan != null
+                      ? '${plan.dailyLines} lines · ${plan.dailyMinutes} min · after ${plan.sessionTime}'
+                      : l10n.homeDailyCommitmentDesc,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.offWhite.withValues(alpha: 0.85),
                       ),
@@ -60,6 +65,19 @@ class HomeScreen extends ConsumerWidget {
                     color: AppColors.offWhite,
                   ),
                 ),
+                if (plan != null && plan.pathwaySurahIds.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.warmSand,
+                      foregroundColor: AppColors.deepForest,
+                    ),
+                    onPressed: () => context.push(
+                      '/hifz/surah/${plan.pathwaySurahIds.first}',
+                    ),
+                    child: const Text('Open Next Surah'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -76,7 +94,9 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    l10n.homePlaceholderDesc,
+                    plan != null
+                        ? 'Memorized in library: ${plan.memorizedCount} surahs · Revision: ${plan.revisionPreference}'
+                        : l10n.homePlaceholderDesc,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],

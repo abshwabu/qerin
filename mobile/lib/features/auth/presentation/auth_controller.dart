@@ -68,6 +68,10 @@ class AuthController extends AsyncNotifier<UserModel?> {
     }
   }
 
+  void updateUser(UserModel updated) {
+    state = AsyncData(updated);
+  }
+
   Future<void> logout() async {
     await ref.read(authRepositoryProvider).logout();
     state = const AsyncData(null);

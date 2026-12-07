@@ -5,6 +5,7 @@ import 'package:hifz_companion/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/language_selector.dart';
 import '../auth/presentation/auth_controller.dart';
+import '../plan/presentation/hifz_plan_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -13,6 +14,7 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(authControllerProvider).valueOrNull;
+    final plan = ref.watch(hifzPlanControllerProvider).valueOrNull;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.profileTitle)),
@@ -40,7 +42,7 @@ class ProfileScreen extends ConsumerWidget {
                       backgroundColor: AppColors.warmSandLight,
                       side: const BorderSide(color: AppColors.warmSand),
                       label: Text(
-                        l10n.profileDailyGoal(user.dailyGoalMinutes),
+                        l10n.profileDailyGoal(plan?.dailyMinutes ?? user.dailyGoalMinutes),
                         style: const TextStyle(color: AppColors.deepForest),
                       ),
                     ),
@@ -48,6 +50,71 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          if (plan != null) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Daily Commitment',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Daily Time'),
+                    const SizedBox(height: 8),
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 10, label: Text('10 min')),
+                        ButtonSegment(value: 15, label: Text('15 min')),
+                        ButtonSegment(value: 20, label: Text('20 min')),
+                      ],
+                      selected: {plan.dailyMinutes},
+                      onSelectionChanged: (s) {
+                        ref
+                            .read(hifzPlanControllerProvider.notifier)
+                            .updateCommitment(dailyMinutes: s.first);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Daily Lines'),
+                    const SizedBox(height: 8),
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 3, label: Text('3 lines')),
+                        ButtonSegment(value: 4, label: Text('4 lines')),
+                        ButtonSegment(value: 5, label: Text('5 lines')),
+                      ],
+                      selected: {plan.dailyLines},
+                      onSelectionChanged: (s) {
+                        ref
+                            .read(hifzPlanControllerProvider.notifier)
+                            .updateCommitment(dailyLines: s.first);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Revision Preference'),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'light', label: Text('Light')),
+                        ButtonSegment(value: 'balanced', label: Text('Balanced')),
+                        ButtonSegment(value: 'intensive', label: Text('Intensive')),
+                      ],
+                      selected: {plan.revisionPreference},
+                      onSelectionChanged: (s) {
+                        ref
+                            .read(hifzPlanControllerProvider.notifier)
+                            .updateCommitment(revisionPreference: s.first);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           Text(
             l10n.languageLabel,

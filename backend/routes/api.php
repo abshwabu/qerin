@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\HifzPlanController;
+use App\Http\Controllers\Api\V1\OnboardingController;
 use App\Http\Controllers\Api\V1\PortionController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\QuranController;
@@ -29,5 +31,10 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::patch('/profile', [ProfileController::class, 'update']);
+
+        Route::post('/onboarding', [OnboardingController::class, 'store']);
+        Route::get('/hifz-plan', [HifzPlanController::class, 'show']);
+        Route::patch('/hifz-plan', [HifzPlanController::class, 'update']);
+        Route::get('/memorization-records', [HifzPlanController::class, 'records']);
     });
 });

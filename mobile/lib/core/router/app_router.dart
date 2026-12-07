@@ -11,6 +11,7 @@ import '../../features/hifz/hifz_screen.dart';
 import '../../features/hifz/surah_reader_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/journey/journey_screen.dart';
+import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import 'main_shell.dart';
 
@@ -25,7 +26,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       if (authState.isLoading) return null;
 
-      final isAuthenticated = authState.valueOrNull != null;
+      final user = authState.valueOrNull;
+      final isAuthenticated = user != null;
       final location = state.matchedLocation;
       final isAuthRoute = location == '/login' ||
           location == '/register' ||
@@ -34,7 +36,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!isAuthenticated && !isAuthRoute) {
         return '/login';
       }
-      if (isAuthenticated && isAuthRoute) {
+      if (isAuthenticated && !user.hasCompletedOnboarding && location != '/onboarding') {
+        return '/onboarding';
+      }
+      if (isAuthenticated &&
+          user.hasCompletedOnboarding &&
+          (isAuthRoute || location == '/onboarding')) {
         return '/home';
       }
       return null;
@@ -51,6 +58,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/forgot-password',
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

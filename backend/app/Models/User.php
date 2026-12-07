@@ -5,6 +5,8 @@ namespace App\Models;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -25,8 +27,10 @@ class User extends Authenticatable implements FilamentUser
         'email',
         'password',
         'preferred_language',
+        'level',
         'daily_goal_minutes',
         'is_admin',
+        'onboarding_completed_at',
     ];
 
     /**
@@ -51,7 +55,23 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'daily_goal_minutes' => 'integer',
             'is_admin' => 'boolean',
+            'onboarding_completed_at' => 'datetime',
         ];
+    }
+
+    public function hifzPlans(): HasMany
+    {
+        return $this->hasMany(HifzPlan::class);
+    }
+
+    public function activeHifzPlan(): HasOne
+    {
+        return $this->hasOne(HifzPlan::class)->where('is_active', true)->latestOfMany();
+    }
+
+    public function memorizationRecords(): HasMany
+    {
+        return $this->hasMany(MemorizationRecord::class);
     }
 
     public function canAccessPanel(Panel $panel): bool
