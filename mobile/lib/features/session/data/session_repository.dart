@@ -123,15 +123,35 @@ class SessionRepository {
         startAyah = (body['start_ayah'] as num?)?.toInt() ?? 1;
         endAyah = (body['end_ayah'] as num?)?.toInt() ?? 1;
         lineRef = body['line_reference'] as String?;
+        await _appDb.setPreference(
+          'cached_today_target_json',
+          jsonEncode({
+            'surah_number': surahId,
+            'portion_id': portionId,
+            'start_ayah': startAyah,
+            'end_ayah': endAyah,
+            'line_reference': lineRef,
+          }),
+        );
       }
     } on DioException {
-      final portion = await _quranDb.suggestNextPortion();
-      if (portion != null) {
-        surahId = portion.surahId;
-        portionId = portion.id;
-        startAyah = portion.startAyah;
-        endAyah = portion.endAyah;
-        lineRef = portion.lineReference;
+      final cachedTarget = await _appDb.getPreference('cached_today_target_json');
+      if (cachedTarget != null && cachedTarget.isNotEmpty) {
+        final decoded = jsonDecode(cachedTarget) as Map<String, dynamic>;
+        surahId = (decoded['surah_number'] as num?)?.toInt() ?? surahId;
+        portionId = (decoded['portion_id'] as num?)?.toInt();
+        startAyah = (decoded['start_ayah'] as num?)?.toInt() ?? 1;
+        endAyah = (decoded['end_ayah'] as num?)?.toInt() ?? 1;
+        lineRef = decoded['line_reference'] as String?;
+      } else {
+        final portion = await _quranDb.suggestNextPortion();
+        if (portion != null) {
+          surahId = portion.surahId;
+          portionId = portion.id;
+          startAyah = portion.startAyah;
+          endAyah = portion.endAyah;
+          lineRef = portion.lineReference;
+        }
       }
     }
 
@@ -235,11 +255,29 @@ class SessionRepository {
       ),
     );
 
+    if (recallQuality != 'not_memorized') {
+      await _appDb.setPreference('completed_commitment_date', _todayDateKey());
+      await _appDb.setPreference('cached_today_target_json', '');
+    }
+
     await syncPendingSessions();
   }
 
+  String _todayDateKey() {
+    final now = DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
   Future<bool> isTodayCommitmentCompleted() async {
+    final todayKey = _todayDateKey();
     if (await _appDb.hasCompletedSessionToday()) {
+      return true;
+    }
+    final cachedDate = await _appDb.getPreference('completed_commitment_date');
+    if (cachedDate == todayKey) {
       return true;
     }
     try {
@@ -248,6 +286,7 @@ class SessionRepository {
       if (body != null &&
           (body['completed_today'] == true ||
               body['mode'] == 'completed_today')) {
+        await _appDb.setPreference('completed_commitment_date', todayKey);
         return true;
       }
     } catch (_) {

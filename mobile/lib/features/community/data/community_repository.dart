@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
+import '../../../core/storage/app_database.dart';
 
 class SharedMilestone {
   const SharedMilestone({required this.key, required this.title});
@@ -66,13 +69,29 @@ class NotificationPrefsModel {
 }
 
 class CommunityRepository {
-  CommunityRepository(this._dio);
+  CommunityRepository(this._dio, this._db);
 
   final Dio _dio;
+  final AppDatabase _db;
+
+  static const _cacheKey = 'cached_partner_overview_json';
 
   Future<PartnerOverview> fetchActivePartnership() async {
-    final resp = await _dio.get<Map<String, dynamic>>('/partners/active');
-    final body = resp.data!;
+    try {
+      final resp = await _dio.get<Map<String, dynamic>>('/partners/active');
+      final body = resp.data!;
+      await _db.setPreference(_cacheKey, jsonEncode(body));
+      return _parseOverview(body);
+    } on DioException {
+      final cachedRaw = await _db.getPreference(_cacheKey);
+      if (cachedRaw != null && cachedRaw.isNotEmpty) {
+        return _parseOverview(jsonDecode(cachedRaw) as Map<String, dynamic>);
+      }
+      rethrow;
+    }
+  }
+
+  PartnerOverview _parseOverview(Map<String, dynamic> body) {
     final p = body['partnership'] as Map<String, dynamic>?;
     if (p == null) {
       return const PartnerOverview();
@@ -177,5 +196,8 @@ class CommunityRepository {
 }
 
 final communityRepositoryProvider = Provider<CommunityRepository>((ref) {
-  return CommunityRepository(ref.watch(dioProvider));
+  return CommunityRepository(
+    ref.watch(dioProvider),
+    ref.watch(appDatabaseProvider),
+  );
 });

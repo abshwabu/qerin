@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:hifz_companion/l10n/app_localizations.dart';
 
 import '../../core/localization/l10n_helpers.dart';
 import '../../core/network/dio_client.dart';
+import '../../core/storage/app_database.dart';
 import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -46,18 +49,41 @@ class HifzScreen extends ConsumerWidget {
       }
       final surahJson = body?['surah'] as Map<String, dynamic>?;
       if (body != null && surahJson != null) {
-        return (
-          surahs,
-          _SuggestedTarget(
-            surahNumber: (surahJson['number'] as num).toInt(),
-            startAyah: (body['start_ayah'] as num?)?.toInt() ?? 1,
-            endAyah: (body['end_ayah'] as num?)?.toInt() ?? 1,
-            lineReference: (body['line_reference'] as String?) ?? '',
-          ),
+        final target = _SuggestedTarget(
+          surahNumber: (surahJson['number'] as num).toInt(),
+          startAyah: (body['start_ayah'] as num?)?.toInt() ?? 1,
+          endAyah: (body['end_ayah'] as num?)?.toInt() ?? 1,
+          lineReference: (body['line_reference'] as String?) ?? '',
         );
+        await ref.read(appDatabaseProvider).setPreference(
+              'cached_today_target_json',
+              jsonEncode({
+                'surah_number': target.surahNumber,
+                'start_ayah': target.startAyah,
+                'end_ayah': target.endAyah,
+                'line_reference': target.lineReference,
+              }),
+            );
+        return (surahs, target);
       }
     } catch (_) {
-      // Offline or unauthenticated — fall back to local portion suggestion.
+      // Offline or unauthenticated — fall back to cached or local portion.
+    }
+
+    final cachedTarget = await ref
+        .read(appDatabaseProvider)
+        .getPreference('cached_today_target_json');
+    if (cachedTarget != null && cachedTarget.isNotEmpty) {
+      final decoded = jsonDecode(cachedTarget) as Map<String, dynamic>;
+      return (
+        surahs,
+        _SuggestedTarget(
+          surahNumber: (decoded['surah_number'] as num?)?.toInt() ?? 1,
+          startAyah: (decoded['start_ayah'] as num?)?.toInt() ?? 1,
+          endAyah: (decoded['end_ayah'] as num?)?.toInt() ?? 1,
+          lineReference: (decoded['line_reference'] as String?) ?? '',
+        ),
+      );
     }
 
     final portion = await db.suggestNextPortion();

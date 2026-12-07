@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
+import '../../../core/storage/app_database.dart';
 
 class SalahSuggestion {
   const SalahSuggestion({
@@ -81,14 +84,29 @@ class SalahOverview {
 }
 
 class SalahRepository {
-  SalahRepository(this._dio);
+  SalahRepository(this._dio, this._db);
 
   final Dio _dio;
+  final AppDatabase _db;
+
+  static const _cacheKey = 'cached_salah_overview_json';
 
   Future<SalahOverview> fetchOverview() async {
-    final resp = await _dio.get<Map<String, dynamic>>('/salah-revisions');
-    final body = resp.data!;
+    try {
+      final resp = await _dio.get<Map<String, dynamic>>('/salah-revisions');
+      final body = resp.data!;
+      await _db.setPreference(_cacheKey, jsonEncode(body));
+      return _parseOverview(body);
+    } on DioException {
+      final cachedRaw = await _db.getPreference(_cacheKey);
+      if (cachedRaw != null && cachedRaw.isNotEmpty) {
+        return _parseOverview(jsonDecode(cachedRaw) as Map<String, dynamic>);
+      }
+      rethrow;
+    }
+  }
 
+  SalahOverview _parseOverview(Map<String, dynamic> body) {
     final rawSug = body['suggestions'] as Map<String, dynamic>? ?? {};
     final suggestions = <String, SalahSuggestion>{};
     rawSug.forEach((prayer, val) {
@@ -148,5 +166,8 @@ class SalahRepository {
 }
 
 final salahRepositoryProvider = Provider<SalahRepository>((ref) {
-  return SalahRepository(ref.watch(dioProvider));
+  return SalahRepository(
+    ref.watch(dioProvider),
+    ref.watch(appDatabaseProvider),
+  );
 });

@@ -154,6 +154,10 @@ class AuthRepository {
       await _db.setPreference('cached_user_json', '');
       await _db.setPreference('cached_hifz_plan_json', '');
       await _db.setPreference('cached_journey_json', '');
+      await _db.setPreference('completed_commitment_date', '');
+      await _db.setPreference('cached_today_target_json', '');
+      await _db.setPreference('cached_salah_overview_json', '');
+      await _db.setPreference('cached_partner_overview_json', '');
     }
   }
 
