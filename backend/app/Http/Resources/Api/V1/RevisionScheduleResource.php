@@ -2,11 +2,12 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Models\RevisionSchedule;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin \App\Models\RevisionSchedule
+ * @mixin RevisionSchedule
  */
 class RevisionScheduleResource extends JsonResource
 {

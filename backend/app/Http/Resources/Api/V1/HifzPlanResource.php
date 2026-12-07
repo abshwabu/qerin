@@ -2,11 +2,12 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Models\HifzPlan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin \App\Models\HifzPlan
+ * @mixin HifzPlan
  */
 class HifzPlanResource extends JsonResource
 {

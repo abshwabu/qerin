@@ -9,6 +9,7 @@ use App\Models\Portion;
 use App\Models\Reciter;
 use App\Models\Surah;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -225,7 +226,7 @@ class QuranImportCommand extends Command
     /**
      * @param  array<int, array<string, mixed>>  $verses
      * @param  array<int, int>  $surahMap
-     * @param  \Illuminate\Support\Collection<string, Ayah>  $ayahsByKey
+     * @param  Collection<string, Ayah>  $ayahsByKey
      */
     private function importMushafLines(array $verses, array $surahMap, $ayahsByKey): void
     {

@@ -1,12 +1,12 @@
 <?php
 
-use App\Console\Commands\QuranImportCommand;
 use App\Models\Ayah;
 use App\Models\AyahAudio;
 use App\Models\MushafLine;
 use App\Models\Portion;
 use App\Models\Reciter;
 use App\Models\Surah;
+use Illuminate\Support\Facades\DB;
 
 it('imports 114 surahs, 6236 ayahs, consistent mushaf lines, portions, and verified checksum', function () {
     $this->artisan('quran:import')->assertSuccessful();
@@ -29,7 +29,7 @@ it('imports 114 surahs, 6236 ayahs, consistent mushaf lines, portions, and verif
     expect(hash('sha256', $actualLines))->toBe($expectedChecksum);
 
     $inconsistentAyahs = Ayah::query()
-        ->whereColumn('number_in_surah', '<', \Illuminate\Support\Facades\DB::raw('1'))
+        ->whereColumn('number_in_surah', '<', DB::raw('1'))
         ->count();
     expect($inconsistentAyahs)->toBe(0);
 });

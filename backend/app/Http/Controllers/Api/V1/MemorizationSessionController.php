@@ -15,6 +15,7 @@ use App\Models\Portion;
 use App\Models\Surah;
 use App\Services\MilestoneService;
 use App\Services\RevisionEngine;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -142,7 +143,7 @@ class MemorizationSessionController extends Controller
 
         [$session, $record] = DB::transaction(function () use ($user, $validated): array {
             $completedAt = isset($validated['completed_at'])
-                ? \Carbon\Carbon::parse($validated['completed_at'])
+                ? Carbon::parse($validated['completed_at'])
                 : now();
 
             $session = MemorizationSession::query()->updateOrCreate(

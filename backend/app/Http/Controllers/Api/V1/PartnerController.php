@@ -13,6 +13,7 @@ use App\Services\MilestoneService;
 use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -165,7 +166,8 @@ class PartnerController extends Controller
         NotificationService $notificationService
     ): JsonResponse {
         $user = $request->user();
-        abort_unless($partnership->involvesUser($user->id) && $partnership->status === 'active', 403);
+        Gate::authorize('interact', $partnership);
+        abort_unless($partnership->status === 'active', 403);
 
         $validated = $request->validate([
             'type' => ['required', 'string', Rule::in(['encouragement', 'weekly_checkin', 'help_me_return'])],
@@ -199,7 +201,7 @@ class PartnerController extends Controller
 
     public function unpair(Request $request, Partnership $partnership): JsonResponse
     {
-        abort_unless($partnership->involvesUser($request->user()->id), 403);
+        Gate::authorize('interact', $partnership);
         $partnership->update(['status' => 'unpaired']);
 
         return response()->json(['status' => 'unpaired']);
@@ -207,7 +209,7 @@ class PartnerController extends Controller
 
     public function block(Request $request, Partnership $partnership): JsonResponse
     {
-        abort_unless($partnership->involvesUser($request->user()->id), 403);
+        Gate::authorize('interact', $partnership);
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:255'],
         ]);

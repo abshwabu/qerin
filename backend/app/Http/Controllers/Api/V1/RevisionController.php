@@ -12,6 +12,7 @@ use App\Services\RevisionEngine;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class RevisionController extends Controller
 {
@@ -65,7 +66,7 @@ class RevisionController extends Controller
         RevisionSchedule $schedule,
         RevisionEngine $engine
     ): JsonResponse {
-        abort_unless($schedule->user_id === $request->user()->id, 403);
+        Gate::authorize('update', $schedule);
 
         $validated = $request->validated();
         $reviewedAt = isset($validated['reviewed_at'])

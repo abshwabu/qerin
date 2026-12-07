@@ -4,7 +4,7 @@ use App\Services\RevisionEngine;
 use Carbon\Carbon;
 
 it('adjusts spaced-repetition intervals by recall quality', function () {
-    $engine = new RevisionEngine();
+    $engine = new RevisionEngine;
 
     // Strong recall lengthens along default intervals: 0 -> 1 -> 3 -> 7 -> 14 -> 30
     $s1 = $engine->calculateNext(0, 2.0, 0, 0, 'strong');
@@ -36,7 +36,7 @@ it('adjusts spaced-repetition intervals by recall quality', function () {
 });
 
 it('prioritizes repeatedly forgotten > due > recent > older maintenance', function () {
-    $engine = new RevisionEngine();
+    $engine = new RevisionEngine;
     $today = Carbon::parse('2026-12-07');
 
     $olderMaintenance = $engine->priorityScoreForValues(

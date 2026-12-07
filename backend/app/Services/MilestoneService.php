@@ -58,10 +58,10 @@ class MilestoneService
         foreach ([1, 5, 10] as $surahs) {
             if ($totals['memorized_surahs'] >= $surahs) {
                 $candidates[] = [
-                    'key' => "completion_{$surahs}_surah" . ($surahs > 1 ? 's' : ''),
+                    'key' => "completion_{$surahs}_surah".($surahs > 1 ? 's' : ''),
                     'category' => 'completion',
                     'title' => $surahs === 1 ? 'First Complete Surah' : "{$surahs} Complete Surahs",
-                    'description' => "Completed memorization of {$surahs} surah" . ($surahs > 1 ? 's' : '') . '.',
+                    'description' => "Completed memorization of {$surahs} surah".($surahs > 1 ? 's' : '').'.',
                 ];
             }
         }
