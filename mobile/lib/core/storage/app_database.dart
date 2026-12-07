@@ -43,12 +43,45 @@ class HifzProgressLogs extends Table {
   DateTimeColumn get deletedAt => dateTime().nullable()();
 }
 
-@DriftDatabase(tables: [CachedUserProfiles, AppPreferences, HifzProgressLogs])
+/// Offline-first guided memorization session state & sync queue.
+class LocalMemorizationSessions extends Table {
+  TextColumn get clientSessionId => text()();
+  IntColumn get surahId => integer()();
+  IntColumn get portionId => integer().nullable()();
+  IntColumn get startAyah => integer()();
+  IntColumn get endAyah => integer()();
+  TextColumn get lineReference => text().nullable()();
+  IntColumn get currentStep => integer().withDefault(const Constant(1))();
+  TextColumn get checklistJson => text().withDefault(const Constant('{}'))();
+  BoolColumn get confirmedAttempted =>
+      boolean().withDefault(const Constant(false))();
+  BoolColumn get confirmedSelfTested =>
+      boolean().withDefault(const Constant(false))();
+  TextColumn get recallQuality => text().nullable()();
+  TextColumn get status =>
+      text().withDefault(const Constant('in_progress'))();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  DateTimeColumn get syncedAt => dateTime().nullable()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {clientSessionId};
+}
+
+@DriftDatabase(
+  tables: [
+    CachedUserProfiles,
+    AppPreferences,
+    HifzProgressLogs,
+    LocalMemorizationSessions,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   Future<String?> getPreference(String key) async {
     final row = await (select(appPreferences)
@@ -88,6 +121,38 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> clearCachedUserProfiles() async {
     await delete(cachedUserProfiles).go();
+  }
+
+  Future<LocalMemorizationSession?> getActiveLocalSession() async {
+    return (select(localMemorizationSessions)
+          ..where((t) =>
+              t.status.equals('in_progress') & t.deletedAt.isNull())
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<void> upsertLocalSession(
+    LocalMemorizationSessionsCompanion entry,
+  ) async {
+    await into(localMemorizationSessions).insertOnConflictUpdate(entry);
+  }
+
+  Future<List<LocalMemorizationSession>> getUnsyncedCompletedSessions() {
+    return (select(localMemorizationSessions)
+          ..where((t) =>
+              t.status.equals('completed') &
+              t.syncedAt.isNull() &
+              t.deletedAt.isNull()))
+        .get();
+  }
+
+  Future<void> markSessionSynced(String clientSessionId) async {
+    await (update(localMemorizationSessions)
+          ..where((t) => t.clientSessionId.equals(clientSessionId)))
+        .write(
+      LocalMemorizationSessionsCompanion(syncedAt: Value(DateTime.now())),
+    );
   }
 }
 

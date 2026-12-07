@@ -65,19 +65,15 @@ class HomeScreen extends ConsumerWidget {
                     color: AppColors.offWhite,
                   ),
                 ),
-                if (plan != null && plan.pathwaySurahIds.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.warmSand,
-                      foregroundColor: AppColors.deepForest,
-                    ),
-                    onPressed: () => context.push(
-                      '/hifz/surah/${plan.pathwaySurahIds.first}',
-                    ),
-                    child: const Text('Open Next Surah'),
+                const SizedBox(height: 20),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.warmSand,
+                    foregroundColor: AppColors.deepForest,
                   ),
-                ],
+                  onPressed: () => context.push('/session'),
+                  child: const Text('Continue Hifz'),
+                ),
               ],
             ),
           ),

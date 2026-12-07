@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HifzPlanController;
+use App\Http\Controllers\Api\V1\MemorizationSessionController;
 use App\Http\Controllers\Api\V1\OnboardingController;
 use App\Http\Controllers\Api\V1\PortionController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -36,5 +37,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/hifz-plan', [HifzPlanController::class, 'show']);
         Route::patch('/hifz-plan', [HifzPlanController::class, 'update']);
         Route::get('/memorization-records', [HifzPlanController::class, 'records']);
+
+        Route::get('/sessions/today', [MemorizationSessionController::class, 'today']);
+        Route::post('/sessions/complete', [MemorizationSessionController::class, 'complete']);
     });
 });
