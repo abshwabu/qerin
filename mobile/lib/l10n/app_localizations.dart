@@ -1138,6 +1138,42 @@ abstract class AppLocalizations {
   /// **'Memorize a surah first to add it to your Salah revision.'**
   String get salahNoMemorizedSurahs;
 
+  /// No description provided for @salahFullSurah.
+  ///
+  /// In en, this message translates to:
+  /// **'Full surah (1–{count})'**
+  String salahFullSurah(int count);
+
+  /// No description provided for @salahPartialSurah.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial (select ayahs)'**
+  String get salahPartialSurah;
+
+  /// No description provided for @salahStartAyah.
+  ///
+  /// In en, this message translates to:
+  /// **'Start ayah'**
+  String get salahStartAyah;
+
+  /// No description provided for @salahEndAyah.
+  ///
+  /// In en, this message translates to:
+  /// **'End ayah'**
+  String get salahEndAyah;
+
+  /// No description provided for @salahSaveForPrayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Save for {prayer}'**
+  String salahSaveForPrayer(String prayer);
+
+  /// No description provided for @salahReadSurah.
+  ///
+  /// In en, this message translates to:
+  /// **'Read surah'**
+  String get salahReadSurah;
+
   /// No description provided for @changeAction.
   ///
   /// In en, this message translates to:

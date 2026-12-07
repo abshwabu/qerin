@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
 
 import '../../../core/localization/l10n_helpers.dart';
@@ -53,6 +54,7 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
   Future<void> _pickSurahForPrayer(
     AppLocalizations l10n,
     String prayer,
+    String prayerLabel,
   ) async {
     final allSurahs = await ref.read(quranDatabaseProvider).getAllSurahs();
     Set<int> memorizedNumbers = {};
@@ -95,15 +97,197 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
       ),
     );
 
-    if (chosen != null) {
-      await ref.read(salahRepositoryProvider).savePlan(
-            prayer: prayer,
-            surahId: chosen.id,
-            startAyah: 1,
-            endAyah: chosen.ayahCount,
-          );
-      await _load();
+    if (chosen != null && mounted) {
+      await _showSurahOptionsSheet(
+        l10n: l10n,
+        prayer: prayer,
+        prayerLabel: prayerLabel,
+        surah: chosen,
+      );
     }
+  }
+
+  Future<void> _showSurahOptionsSheet({
+    required AppLocalizations l10n,
+    required String prayer,
+    required String prayerLabel,
+    required QuranSurahRow surah,
+    int? initialStart,
+    int? initialEnd,
+  }) async {
+    var isFull = initialStart == null ||
+        (initialStart == 1 && (initialEnd ?? surah.ayahCount) == surah.ayahCount);
+    var startAyah = initialStart ?? 1;
+    var endAyah = initialEnd ?? surah.ayahCount;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final surahTitle = localizedSurahName(
+            ctx,
+            nameTransliteration: surah.nameTransliteration,
+            nameArabic: surah.nameArabic,
+            surahNumber: surah.number,
+          );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '${surah.number}. $surahTitle',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<bool>(
+                    segments: [
+                      ButtonSegment(
+                        value: true,
+                        label: Text(l10n.salahFullSurah(surah.ayahCount)),
+                      ),
+                      ButtonSegment(
+                        value: false,
+                        label: Text(l10n.salahPartialSurah),
+                      ),
+                    ],
+                    selected: {isFull},
+                    onSelectionChanged: (s) {
+                      setSheetState(() {
+                        isFull = s.first;
+                        if (isFull) {
+                          startAyah = 1;
+                          endAyah = surah.ayahCount;
+                        }
+                      });
+                    },
+                  ),
+                  if (!isFull) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            initialValue: startAyah,
+                            decoration:
+                                InputDecoration(labelText: l10n.salahStartAyah),
+                            items: [
+                              for (var i = 1; i <= surah.ayahCount; i++)
+                                DropdownMenuItem(value: i, child: Text('$i')),
+                            ],
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setSheetState(() {
+                                startAyah = v;
+                                if (endAyah < startAyah) endAyah = startAyah;
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            initialValue: endAyah,
+                            decoration:
+                                InputDecoration(labelText: l10n.salahEndAyah),
+                            items: [
+                              for (var i = startAyah; i <= surah.ayahCount; i++)
+                                DropdownMenuItem(value: i, child: Text('$i')),
+                            ],
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setSheetState(() => endAyah = v);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await ref.read(salahRepositoryProvider).savePlan(
+                            prayer: prayer,
+                            surahId: surah.id,
+                            startAyah: startAyah,
+                            endAyah: endAyah,
+                            surahName: surah.nameTransliteration,
+                            surahNameArabic: surah.nameArabic,
+                          );
+                      await _load();
+                    },
+                    child: Text(l10n.salahSaveForPrayer(prayerLabel)),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await _logAction(
+                            l10n,
+                            prayer: prayer,
+                            type: 'recited_in_salah',
+                            surahId: surah.id,
+                            startAyah: startAyah,
+                            endAyah: endAyah,
+                          );
+                        },
+                        child: Text(l10n.recitedInSalah),
+                      ),
+                      OutlinedButton(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await _logAction(
+                            l10n,
+                            prayer: prayer,
+                            type: 'recited_outside_salah',
+                            surahId: surah.id,
+                            startAyah: startAyah,
+                            endAyah: endAyah,
+                          );
+                        },
+                        child: Text(l10n.recitedOutsideSalah),
+                      ),
+                      OutlinedButton(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await _logAction(
+                            l10n,
+                            prayer: prayer,
+                            type: 'needs_practice',
+                            surahId: surah.id,
+                            startAyah: startAyah,
+                            endAyah: endAyah,
+                          );
+                        },
+                        child: Text(l10n.needsAdditionalPractice),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          context.push(
+                            '/hifz/surah/${surah.number}?start=$startAyah&end=$endAyah',
+                          );
+                        },
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
+                        label: Text(l10n.salahReadSurah),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _logAction(
@@ -208,7 +392,7 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                                 ),
                                 TextButton(
                                   onPressed: () =>
-                                      _pickSurahForPrayer(l10n, key),
+                                      _pickSurahForPrayer(l10n, key, label),
                                   child: Text(
                                     planned != null
                                         ? l10n.changeAction
@@ -217,9 +401,28 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                                 ),
                               ],
                             ),
-                            Text(
-                              title,
-                              style: Theme.of(context).textTheme.bodyLarge,
+                            InkWell(
+                              onTap: (planned != null || suggestion != null)
+                                  ? () async {
+                                      final surahRow = await ref
+                                          .read(quranDatabaseProvider)
+                                          .getSurahByNumber(surahId);
+                                      if (surahRow != null && mounted) {
+                                        await _showSurahOptionsSheet(
+                                          l10n: l10n,
+                                          prayer: key,
+                                          prayerLabel: label,
+                                          surah: surahRow,
+                                          initialStart: startAyah,
+                                          initialEnd: endAyah,
+                                        );
+                                      }
+                                    }
+                                  : () => _pickSurahForPrayer(l10n, key, label),
+                              child: Text(
+                                title,
+                                style: Theme.of(context).textTheme.bodyLarge,
+                              ),
                             ),
                             if (planned == null && suggestion != null) ...[
                               const SizedBox(height: 4),

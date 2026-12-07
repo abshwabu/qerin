@@ -606,6 +606,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'Memorize a surah first to add it to your Salah revision.';
 
   @override
+  String salahFullSurah(int count) {
+    return 'Full surah (1–$count)';
+  }
+
+  @override
+  String get salahPartialSurah => 'Partial (select ayahs)';
+
+  @override
+  String get salahStartAyah => 'Start ayah';
+
+  @override
+  String get salahEndAyah => 'End ayah';
+
+  @override
+  String salahSaveForPrayer(String prayer) {
+    return 'Save for $prayer';
+  }
+
+  @override
+  String get salahReadSurah => 'Read surah';
+
+  @override
   String get changeAction => 'Change';
 
   @override

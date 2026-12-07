@@ -90,9 +90,50 @@ class SalahRepository {
   final AppDatabase _db;
 
   static const _cacheKey = 'cached_salah_overview_json';
+  static const _pendingKey = 'pending_salah_actions_json';
+
+  Future<void> _flushPendingActions() async {
+    final raw = await _db.getPreference(_pendingKey);
+    if (raw == null || raw.isEmpty) return;
+    final list = (jsonDecode(raw) as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .toList();
+    if (list.isEmpty) return;
+
+    final remaining = <Map<String, dynamic>>[];
+    for (var i = 0; i < list.length; i++) {
+      final item = list[i];
+      try {
+        await _dio.post<void>(
+          item['endpoint'] as String,
+          data: item['data'] as Map<String, dynamic>,
+        );
+      } on DioException {
+        remaining.addAll(list.sublist(i));
+        break;
+      }
+    }
+    await _db.setPreference(
+      _pendingKey,
+      remaining.isEmpty ? '' : jsonEncode(remaining),
+    );
+  }
+
+  Future<void> _enqueuePendingAction(
+    String endpoint,
+    Map<String, dynamic> data,
+  ) async {
+    final raw = await _db.getPreference(_pendingKey);
+    final list = (raw != null && raw.isNotEmpty)
+        ? (jsonDecode(raw) as List<dynamic>).cast<Map<String, dynamic>>().toList()
+        : <Map<String, dynamic>>[];
+    list.add({'endpoint': endpoint, 'data': data});
+    await _db.setPreference(_pendingKey, jsonEncode(list));
+  }
 
   Future<SalahOverview> fetchOverview() async {
     try {
+      await _flushPendingActions();
       final resp = await _dio.get<Map<String, dynamic>>('/salah-revisions');
       final body = resp.data!;
       await _db.setPreference(_cacheKey, jsonEncode(body));
@@ -133,16 +174,67 @@ class SalahRepository {
     required int surahId,
     required int startAyah,
     required int endAyah,
+    String? surahName,
+    String? surahNameArabic,
   }) async {
-    await _dio.post<void>(
-      '/salah-revisions/plan',
-      data: {
-        'prayer': prayer,
-        'surah_id': surahId,
-        'start_ayah': startAyah,
-        'end_ayah': endAyah,
-      },
+    final payload = {
+      'prayer': prayer,
+      'surah_id': surahId,
+      'start_ayah': startAyah,
+      'end_ayah': endAyah,
+    };
+    await _updateCachedPlan(
+      prayer: prayer,
+      surahId: surahId,
+      startAyah: startAyah,
+      endAyah: endAyah,
+      surahName: surahName,
+      surahNameArabic: surahNameArabic,
     );
+    try {
+      await _dio.post<void>('/salah-revisions/plan', data: payload);
+    } on DioException {
+      await _enqueuePendingAction('/salah-revisions/plan', payload);
+    }
+  }
+
+  Future<void> _updateCachedPlan({
+    required String prayer,
+    required int surahId,
+    required int startAyah,
+    required int endAyah,
+    String? surahName,
+    String? surahNameArabic,
+  }) async {
+    final cachedRaw = await _db.getPreference(_cacheKey);
+    final body = (cachedRaw != null && cachedRaw.isNotEmpty)
+        ? Map<String, dynamic>.from(
+            jsonDecode(cachedRaw) as Map<String, dynamic>,
+          )
+        : <String, dynamic>{
+            'suggestions': <String, dynamic>{},
+            'planned': <dynamic>[],
+          };
+
+    final planned = (body['planned'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map<String, dynamic>))
+        .where((e) => e['prayer'] != prayer)
+        .toList();
+
+    planned.add({
+      'id': DateTime.now().millisecondsSinceEpoch,
+      'prayer': prayer,
+      'type': 'planned',
+      'surah_id': surahId,
+      'start_ayah': startAyah,
+      'end_ayah': endAyah,
+      'surah': {
+        'name_transliteration': surahName,
+        'name_arabic': surahNameArabic,
+      },
+    });
+    body['planned'] = planned;
+    await _db.setPreference(_cacheKey, jsonEncode(body));
   }
 
   Future<void> logVoluntary({
@@ -152,16 +244,18 @@ class SalahRepository {
     required int startAyah,
     required int endAyah,
   }) async {
-    await _dio.post<void>(
-      '/salah-revisions/log',
-      data: {
-        'prayer': prayer,
-        'type': type,
-        'surah_id': surahId,
-        'start_ayah': startAyah,
-        'end_ayah': endAyah,
-      },
-    );
+    final payload = {
+      'prayer': prayer,
+      'type': type,
+      'surah_id': surahId,
+      'start_ayah': startAyah,
+      'end_ayah': endAyah,
+    };
+    try {
+      await _dio.post<void>('/salah-revisions/log', data: payload);
+    } on DioException {
+      await _enqueuePendingAction('/salah-revisions/log', payload);
+    }
   }
 }
 

@@ -593,6 +593,28 @@ class AppLocalizationsAm extends AppLocalizations {
   String get salahNoMemorizedSurahs => 'ለሶላት ክለሳ ለመጨመር መጀመሪያ ሱራ ይሸምድዱ።';
 
   @override
+  String salahFullSurah(int count) {
+    return 'ሙሉ ሱራ (1–$count)';
+  }
+
+  @override
+  String get salahPartialSurah => 'በከፊል (አያቶችን ይምረጡ)';
+
+  @override
+  String get salahStartAyah => 'መጀመሪያ አያ';
+
+  @override
+  String get salahEndAyah => 'መጨረሻ አያ';
+
+  @override
+  String salahSaveForPrayer(String prayer) {
+    return 'ለ$prayer አስቀምጥ';
+  }
+
+  @override
+  String get salahReadSurah => 'ሱራውን አንብብ';
+
+  @override
   String get changeAction => 'ቀይር';
 
   @override

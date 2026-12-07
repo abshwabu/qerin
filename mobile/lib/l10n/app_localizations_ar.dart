@@ -603,6 +603,28 @@ class AppLocalizationsAr extends AppLocalizations {
       'احفظ سورة أولاً لإضافتها إلى مراجعة الصلاة.';
 
   @override
+  String salahFullSurah(int count) {
+    return 'السورة كاملة (1–$count)';
+  }
+
+  @override
+  String get salahPartialSurah => 'جزئي (اختر الآيات)';
+
+  @override
+  String get salahStartAyah => 'من الآية';
+
+  @override
+  String get salahEndAyah => 'إلى الآية';
+
+  @override
+  String salahSaveForPrayer(String prayer) {
+    return 'حفظ لصلاة $prayer';
+  }
+
+  @override
+  String get salahReadSurah => 'قراءة السورة';
+
+  @override
   String get changeAction => 'تغيير';
 
   @override
