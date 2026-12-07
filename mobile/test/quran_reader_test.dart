@@ -130,5 +130,18 @@ void main() {
       repeatRange: false,
     );
     expect(r4.finished, isTrue);
+
+    // When loopAyah=true, stay on currentIndex indefinitely
+    final rLoopAyah = PlaybackRepeatEngine.nextStep(
+      currentIndex: 1,
+      totalAyahs: 2,
+      currentRepeat: 1,
+      repeatPerAyah: 1,
+      repeatRange: false,
+      loopAyah: true,
+    );
+    expect(rLoopAyah.nextIndex, 1);
+    expect(rLoopAyah.nextRepeat, 1);
+    expect(rLoopAyah.finished, isFalse);
   });
 }

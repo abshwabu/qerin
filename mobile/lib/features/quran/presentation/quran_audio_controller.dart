@@ -8,6 +8,8 @@ import '../data/audio_cache_service.dart';
 import '../domain/reciter.dart';
 import 'reciter_controller.dart';
 
+enum QuranLoopMode { off, ayah, range }
+
 class RepeatStepResult {
   const RepeatStepResult({
     required this.nextIndex,
@@ -29,9 +31,17 @@ class PlaybackRepeatEngine {
     required int currentRepeat,
     required int repeatPerAyah,
     required bool repeatRange,
+    bool loopAyah = false,
   }) {
     if (totalAyahs <= 0) {
       return const RepeatStepResult(nextIndex: 0, nextRepeat: 1, finished: true);
+    }
+    if (loopAyah) {
+      return RepeatStepResult(
+        nextIndex: currentIndex,
+        nextRepeat: currentRepeat < repeatPerAyah ? currentRepeat + 1 : 1,
+        finished: false,
+      );
     }
     if (currentRepeat < repeatPerAyah) {
       return RepeatStepResult(
@@ -68,7 +78,7 @@ class QuranAudioState {
     this.currentIndex = 0,
     this.currentRepeat = 1,
     this.repeatPerAyah = 1,
-    this.repeatRange = false,
+    this.loopMode = QuranLoopMode.off,
     this.speed = 1.0,
     this.isCaching = false,
     this.isRangeCached = false,
@@ -80,8 +90,11 @@ class QuranAudioState {
   final int currentIndex;
   final int currentRepeat;
   final int repeatPerAyah;
-  final bool repeatRange;
+  final QuranLoopMode loopMode;
   final double speed;
+
+  bool get repeatRange => loopMode == QuranLoopMode.range;
+  bool get loopAyah => loopMode == QuranLoopMode.ayah;
   final bool isCaching;
   final bool isRangeCached;
   final int? surahNumber;
@@ -97,7 +110,7 @@ class QuranAudioState {
     int? currentIndex,
     int? currentRepeat,
     int? repeatPerAyah,
-    bool? repeatRange,
+    QuranLoopMode? loopMode,
     double? speed,
     bool? isCaching,
     bool? isRangeCached,
@@ -109,7 +122,7 @@ class QuranAudioState {
       currentIndex: currentIndex ?? this.currentIndex,
       currentRepeat: currentRepeat ?? this.currentRepeat,
       repeatPerAyah: repeatPerAyah ?? this.repeatPerAyah,
-      repeatRange: repeatRange ?? this.repeatRange,
+      loopMode: loopMode ?? this.loopMode,
       speed: speed ?? this.speed,
       isCaching: isCaching ?? this.isCaching,
       isRangeCached: isRangeCached ?? this.isRangeCached,
@@ -122,6 +135,7 @@ class QuranAudioState {
 class QuranAudioController extends Notifier<QuranAudioState> {
   AudioPlayer? _player;
   StreamSubscription<PlayerState>? _playerSub;
+  bool _handlingCompletion = false;
 
   AudioPlayer get _audioPlayer {
     if (_player != null) return _player!;
@@ -200,7 +214,12 @@ class QuranAudioController extends Notifier<QuranAudioState> {
   }
 
   void toggleRepeatRange() {
-    state = state.copyWith(repeatRange: !state.repeatRange);
+    final next = switch (state.loopMode) {
+      QuranLoopMode.off => QuranLoopMode.ayah,
+      QuranLoopMode.ayah => QuranLoopMode.range,
+      QuranLoopMode.range => QuranLoopMode.off,
+    };
+    state = state.copyWith(loopMode: next);
   }
 
   Future<void> setSpeed(double speed) async {
@@ -250,29 +269,36 @@ class QuranAudioController extends Notifier<QuranAudioState> {
   }
 
   Future<void> _onAyahCompleted() async {
-    final step = PlaybackRepeatEngine.nextStep(
-      currentIndex: state.currentIndex,
-      totalAyahs: state.ayahs.length,
-      currentRepeat: state.currentRepeat,
-      repeatPerAyah: state.repeatPerAyah,
-      repeatRange: state.repeatRange,
-    );
-
-    if (step.finished) {
-      state = state.copyWith(
-        isPlaying: false,
-        currentIndex: 0,
-        currentRepeat: 1,
+    if (_handlingCompletion) return;
+    _handlingCompletion = true;
+    try {
+      final step = PlaybackRepeatEngine.nextStep(
+        currentIndex: state.currentIndex,
+        totalAyahs: state.ayahs.length,
+        currentRepeat: state.currentRepeat,
+        repeatPerAyah: state.repeatPerAyah,
+        repeatRange: state.repeatRange,
+        loopAyah: state.loopAyah,
       );
-      return;
-    }
 
-    state = state.copyWith(
-      currentIndex: step.nextIndex,
-      currentRepeat: step.nextRepeat,
-      isPlaying: true,
-    );
-    await _playCurrentAyah();
+      if (step.finished) {
+        state = state.copyWith(
+          isPlaying: false,
+          currentIndex: 0,
+          currentRepeat: 1,
+        );
+        return;
+      }
+
+      state = state.copyWith(
+        currentIndex: step.nextIndex,
+        currentRepeat: step.nextRepeat,
+        isPlaying: true,
+      );
+      await _playCurrentAyah();
+    } finally {
+      _handlingCompletion = false;
+    }
   }
 }
 

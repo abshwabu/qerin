@@ -356,9 +356,16 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                 IconButton(
                   tooltip: l10n.repeatRangeTooltip,
                   onPressed: controller.toggleRepeatRange,
+                  style: audioState.loopMode != QuranLoopMode.off
+                      ? IconButton.styleFrom(
+                          backgroundColor: AppColors.warmSandLight,
+                        )
+                      : null,
                   icon: Icon(
-                    Icons.repeat_rounded,
-                    color: audioState.repeatRange
+                    audioState.loopMode == QuranLoopMode.ayah
+                        ? Icons.repeat_one_rounded
+                        : Icons.repeat_rounded,
+                    color: audioState.loopMode != QuranLoopMode.off
                         ? AppColors.deepForest
                         : AppColors.inkMuted,
                   ),
