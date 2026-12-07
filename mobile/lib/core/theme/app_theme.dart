@@ -75,7 +75,7 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: headingStyle.copyWith(fontSize: 24),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: AppColors.surface,
         elevation: 0,
         margin: EdgeInsets.zero,

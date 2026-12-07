@@ -54,9 +54,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Align(
+                    const Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: const LanguageSelector(),
+                      child: LanguageSelector(),
                     ),
                     const SizedBox(height: 32),
                     Text(
