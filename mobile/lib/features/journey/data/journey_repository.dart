@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
+import '../../../core/storage/app_database.dart';
 
 class JourneyTotals {
   const JourneyTotals({
@@ -130,14 +133,29 @@ class JourneyData {
 }
 
 class JourneyRepository {
-  JourneyRepository(this._dio);
+  JourneyRepository(this._dio, this._db);
 
   final Dio _dio;
+  final AppDatabase _db;
+
+  static const _cacheKey = 'cached_journey_json';
 
   Future<JourneyData> fetchJourney() async {
-    final resp = await _dio.get<Map<String, dynamic>>('/journey');
-    final body = resp.data!;
+    try {
+      final resp = await _dio.get<Map<String, dynamic>>('/journey');
+      final body = resp.data!;
+      await _db.setPreference(_cacheKey, jsonEncode(body));
+      return _parseJourney(body);
+    } on DioException {
+      final cachedRaw = await _db.getPreference(_cacheKey);
+      if (cachedRaw != null && cachedRaw.isNotEmpty) {
+        return _parseJourney(jsonDecode(cachedRaw) as Map<String, dynamic>);
+      }
+      rethrow;
+    }
+  }
 
+  JourneyData _parseJourney(Map<String, dynamic> body) {
     return JourneyData(
       totals: JourneyTotals.fromJson(body['totals'] as Map<String, dynamic>),
       surahMap: (body['surah_map'] as List<dynamic>)
@@ -186,5 +204,8 @@ class JourneyRepository {
 }
 
 final journeyRepositoryProvider = Provider<JourneyRepository>((ref) {
-  return JourneyRepository(ref.watch(dioProvider));
+  return JourneyRepository(
+    ref.watch(dioProvider),
+    ref.watch(appDatabaseProvider),
+  );
 });

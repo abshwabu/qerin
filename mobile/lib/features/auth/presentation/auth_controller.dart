@@ -70,6 +70,7 @@ class AuthController extends AsyncNotifier<UserModel?> {
 
   void updateUser(UserModel updated) {
     state = AsyncData(updated);
+    ref.read(authRepositoryProvider).cacheUser(updated);
   }
 
   Future<void> logout() async {

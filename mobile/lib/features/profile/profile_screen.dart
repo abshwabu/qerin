@@ -155,13 +155,17 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: reciter.slug,
             decoration: InputDecoration(labelText: l10n.preferredReciterLabel),
             items: availableReciters
                 .map(
                   (r) => DropdownMenuItem<String>(
                     value: r.slug,
-                    child: Text('${r.name} (${r.nameArabic})'),
+                    child: Text(
+                      '${r.name} (${r.nameArabic})',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 )
                 .toList(),

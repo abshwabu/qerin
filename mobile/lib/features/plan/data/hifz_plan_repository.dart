@@ -1,14 +1,20 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
+import '../../../core/storage/app_database.dart';
 import '../../auth/domain/user_model.dart';
 import '../domain/hifz_plan_model.dart';
 
 class HifzPlanRepository {
-  HifzPlanRepository(this._dio);
+  HifzPlanRepository(this._dio, this._db);
 
   final Dio _dio;
+  final AppDatabase _db;
+
+  static const _cacheKey = 'cached_hifz_plan_json';
 
   Future<(UserModel, HifzPlanModel)> submitOnboarding({
     required String level,
@@ -46,6 +52,13 @@ class HifzPlanRepository {
       body['plan'] as Map<String, dynamic>,
       memorizedCount: memorizedCount,
     );
+    await _db.setPreference(
+      _cacheKey,
+      jsonEncode({
+        'data': body['plan'],
+        'memorized_count': memorizedCount,
+      }),
+    );
     return (user, plan);
   }
 
@@ -54,12 +67,27 @@ class HifzPlanRepository {
       final response = await _dio.get<Map<String, dynamic>>('/hifz-plan');
       final body = response.data!;
       final memorizedCount = (body['memorized_count'] as num?)?.toInt() ?? 0;
+      await _db.setPreference(
+        _cacheKey,
+        jsonEncode({
+          'data': body['data'],
+          'memorized_count': memorizedCount,
+        }),
+      );
       return HifzPlanModel.fromJson(
         body['data'] as Map<String, dynamic>,
         memorizedCount: memorizedCount,
       );
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;
+      final cachedRaw = await _db.getPreference(_cacheKey);
+      if (cachedRaw != null && cachedRaw.isNotEmpty) {
+        final body = jsonDecode(cachedRaw) as Map<String, dynamic>;
+        return HifzPlanModel.fromJson(
+          body['data'] as Map<String, dynamic>,
+          memorizedCount: (body['memorized_count'] as num?)?.toInt() ?? 0,
+        );
+      }
       rethrow;
     }
   }
@@ -85,6 +113,13 @@ class HifzPlanRepository {
 
     final body = response.data!;
     final memorizedCount = (body['memorized_count'] as num?)?.toInt() ?? 0;
+    await _db.setPreference(
+      _cacheKey,
+      jsonEncode({
+        'data': body['data'],
+        'memorized_count': memorizedCount,
+      }),
+    );
     return HifzPlanModel.fromJson(
       body['data'] as Map<String, dynamic>,
       memorizedCount: memorizedCount,
@@ -93,5 +128,8 @@ class HifzPlanRepository {
 }
 
 final hifzPlanRepositoryProvider = Provider<HifzPlanRepository>((ref) {
-  return HifzPlanRepository(ref.watch(dioProvider));
+  return HifzPlanRepository(
+    ref.watch(dioProvider),
+    ref.watch(appDatabaseProvider),
+  );
 });

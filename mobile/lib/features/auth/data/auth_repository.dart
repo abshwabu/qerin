@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -36,6 +38,12 @@ class AuthRepository {
     try {
       return await fetchProfile();
     } on DioException {
+      final rawJson = await _db.getPreference('cached_user_json');
+      if (rawJson != null && rawJson.isNotEmpty) {
+        return UserModel.fromJson(
+          jsonDecode(rawJson) as Map<String, dynamic>,
+        );
+      }
       final cached = await _db.getCachedUserProfile();
       if (cached == null) return null;
       return UserModel(
@@ -143,6 +151,9 @@ class AuthRepository {
     } finally {
       await _storage.delete(key: 'auth_token');
       await _db.clearCachedUserProfiles();
+      await _db.setPreference('cached_user_json', '');
+      await _db.setPreference('cached_hifz_plan_json', '');
+      await _db.setPreference('cached_journey_json', '');
     }
   }
 
@@ -152,8 +163,12 @@ class AuthRepository {
     final user = UserModel.fromJson(userJson);
 
     await _storage.write(key: 'auth_token', value: token);
-    await _cacheUser(user);
+    await cacheUser(user);
     return user;
+  }
+
+  Future<void> cacheUser(UserModel user) async {
+    await _cacheUser(user);
   }
 
   Future<void> _cacheUser(UserModel user) async {
@@ -164,6 +179,7 @@ class AuthRepository {
       preferredLanguage: user.preferredLanguage,
       dailyGoalMinutes: user.dailyGoalMinutes,
     );
+    await _db.setPreference('cached_user_json', jsonEncode(user.toJson()));
   }
 
   String _extractError(DioException error) {

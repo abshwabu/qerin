@@ -51,4 +51,16 @@ class UserModel {
           onboardingCompletedAt ?? this.onboardingCompletedAt,
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'email': email,
+      'preferred_language': preferredLanguage,
+      'daily_goal_minutes': dailyGoalMinutes,
+      'level': level,
+      'onboarding_completed_at': onboardingCompletedAt?.toIso8601String(),
+    };
+  }
 }

@@ -162,6 +162,9 @@ class QuranAudioController extends Notifier<QuranAudioState> {
     required int surahNumber,
     required List<QuranAyahRow> ayahs,
   }) async {
+    if (_player != null) {
+      await _player!.stop();
+    }
     final reciter = ref.read(reciterControllerProvider);
     final cached = await ref.read(audioCacheServiceProvider).isRangeCached(
           reciter: reciter,
@@ -282,6 +285,7 @@ class QuranAudioController extends Notifier<QuranAudioState> {
       );
 
       if (step.finished) {
+        await _audioPlayer.stop();
         state = state.copyWith(
           isPlaying: false,
           currentIndex: 0,
