@@ -50,7 +50,8 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
   }
 
   Future<void> _pickSurahForPrayer(String prayer) async {
-    final surahs = await ref.read(quranDatabaseProvider).getAllSurahs();
+    final allSurahs = await ref.read(quranDatabaseProvider).getAllSurahs();
+    final surahs = allSurahs.where((s) => s.number != 1).toList();
     if (!mounted) return;
 
     final chosen = await showModalBottomSheet<QuranSurahRow>(

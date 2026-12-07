@@ -109,12 +109,14 @@ class SalahRevisionController extends Controller
             ->with('surah')
             ->where('user_id', $userId)
             ->where('status', 'memorized')
+            ->whereHas('surah', fn ($q) => $q->where('number', '!=', 1))
             ->latest('updated_at')
             ->get();
 
         $weakSchedule = RevisionSchedule::query()
             ->with('surah')
             ->where('user_id', $userId)
+            ->whereHas('surah', fn ($q) => $q->where('number', '!=', 1))
             ->where(function ($q): void {
                 $q->where('lapse_count', '>=', 1)
                     ->orWhereIn('last_quality', ['weak', 'not_memorized']);
