@@ -590,6 +590,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get salahChoosePrompt => 'በፍቃድ ክፍል ለመምረጥ ይንኩ';
 
   @override
+  String get salahNoMemorizedSurahs => 'ለሶላት ክለሳ ለመጨመር መጀመሪያ ሱራ ይሸምድዱ።';
+
+  @override
   String get changeAction => 'ቀይር';
 
   @override

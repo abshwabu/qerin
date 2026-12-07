@@ -1132,6 +1132,12 @@ abstract class AppLocalizations {
   /// **'Tap to choose an optional portion'**
   String get salahChoosePrompt;
 
+  /// No description provided for @salahNoMemorizedSurahs.
+  ///
+  /// In en, this message translates to:
+  /// **'Memorize a surah first to add it to your Salah revision.'**
+  String get salahNoMemorizedSurahs;
+
   /// No description provided for @changeAction.
   ///
   /// In en, this message translates to:

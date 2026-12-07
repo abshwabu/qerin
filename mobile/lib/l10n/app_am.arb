@@ -172,6 +172,7 @@
   "salahDefaultNote": "በፍቃድ የሚመረጡ የግል ምክሮች — ግዴታ አይደሉም። መቼም አይጋሩም።",
   "salahSavedPrivately": "በግል ተቀምጧል። ተከታታይ ቁጥር ወይም ጫና የለም።",
   "salahChoosePrompt": "በፍቃድ ክፍል ለመምረጥ ይንኩ",
+  "salahNoMemorizedSurahs": "ለሶላት ክለሳ ለመጨመር መጀመሪያ ሱራ ይሸምድዱ።",
   "changeAction": "ቀይር",
   "chooseAction": "ምረጥ",
   "recitedInSalah": "በሶላት ውስጥ ቀራሁት",

@@ -602,6 +602,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get salahChoosePrompt => 'Tap to choose an optional portion';
 
   @override
+  String get salahNoMemorizedSurahs =>
+      'Memorize a surah first to add it to your Salah revision.';
+
+  @override
   String get changeAction => 'Change';
 
   @override

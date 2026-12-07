@@ -172,6 +172,7 @@
   "salahDefaultNote": "اقتراحات شخصية اختيارية — وليست إلزاماً. لا تُشارك أبداً.",
   "salahSavedPrivately": "حُفظت بخصوصية. بلا سلاسل متتالية ولا ضغط.",
   "salahChoosePrompt": "اضغط لاختيار مقطع اختياري",
+  "salahNoMemorizedSurahs": "احفظ سورة أولاً لإضافتها إلى مراجعة الصلاة.",
   "changeAction": "تغيير",
   "chooseAction": "اختيار",
   "recitedInSalah": "قرأتها في الصلاة",

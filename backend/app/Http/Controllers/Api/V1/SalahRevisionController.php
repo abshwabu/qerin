@@ -124,12 +124,10 @@ class SalahRevisionController extends Controller
             ->orderByDesc('lapse_count')
             ->first();
 
-        $fallbackSurah = Surah::query()->where('number', 112)->first();
-
         $firstMem = $memorized->first();
         $secondMem = $memorized->skip(1)->first() ?? $firstMem;
 
-        $format = function (?object $item, string $label) use ($fallbackSurah): ?array {
+        $format = function (?object $item, string $label): ?array {
             if ($item && $item->surah) {
                 return [
                     'surah_id' => $item->surah_id,
@@ -137,16 +135,6 @@ class SalahRevisionController extends Controller
                     'surah_name_arabic' => $item->surah->name_arabic,
                     'start_ayah' => $item->start_ayah,
                     'end_ayah' => $item->end_ayah,
-                    'suggestion_label' => $label,
-                ];
-            }
-            if ($fallbackSurah) {
-                return [
-                    'surah_id' => $fallbackSurah->id,
-                    'surah_name' => $fallbackSurah->name_transliteration,
-                    'surah_name_arabic' => $fallbackSurah->name_arabic,
-                    'start_ayah' => 1,
-                    'end_ayah' => $fallbackSurah->ayah_count,
                     'suggestion_label' => $label,
                 ];
             }

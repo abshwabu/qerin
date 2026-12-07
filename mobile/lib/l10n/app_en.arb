@@ -201,6 +201,7 @@
   "salahDefaultNote": "Optional personal suggestions — not requirements. Never shared.",
   "salahSavedPrivately": "Saved privately. No streaks, no pressure.",
   "salahChoosePrompt": "Tap to choose an optional portion",
+  "salahNoMemorizedSurahs": "Memorize a surah first to add it to your Salah revision.",
   "changeAction": "Change",
   "chooseAction": "Choose",
   "recitedInSalah": "Recited in Salah",

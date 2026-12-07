@@ -599,6 +599,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get salahChoosePrompt => 'اضغط لاختيار مقطع اختياري';
 
   @override
+  String get salahNoMemorizedSurahs =>
+      'احفظ سورة أولاً لإضافتها إلى مراجعة الصلاة.';
+
+  @override
   String get changeAction => 'تغيير';
 
   @override

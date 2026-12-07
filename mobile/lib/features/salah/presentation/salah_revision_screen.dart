@@ -5,6 +5,7 @@ import 'package:hifz_companion/l10n/app_localizations.dart';
 import '../../../core/localization/l10n_helpers.dart';
 import '../../../core/storage/quran_database.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../journey/data/journey_repository.dart';
 import '../data/salah_repository.dart';
 
 class SalahRevisionScreen extends ConsumerStatefulWidget {
@@ -49,10 +50,32 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
     }
   }
 
-  Future<void> _pickSurahForPrayer(String prayer) async {
+  Future<void> _pickSurahForPrayer(
+    AppLocalizations l10n,
+    String prayer,
+  ) async {
     final allSurahs = await ref.read(quranDatabaseProvider).getAllSurahs();
-    final surahs = allSurahs.where((s) => s.number != 1).toList();
+    Set<int> memorizedNumbers = {};
+    try {
+      final journey = await ref.read(journeyRepositoryProvider).fetchJourney();
+      memorizedNumbers = journey.surahMap
+          .where((c) => c.number != 1 && c.memorizedAyahs > 0)
+          .map((c) => c.number)
+          .toSet();
+    } catch (_) {
+      // Offline without cached journey
+    }
+    final surahs = allSurahs
+        .where((s) => s.number != 1 && memorizedNumbers.contains(s.number))
+        .toList();
     if (!mounted) return;
+
+    if (surahs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.salahNoMemorizedSurahs)),
+      );
+      return;
+    }
 
     final chosen = await showModalBottomSheet<QuranSurahRow>(
       context: context,
@@ -184,7 +207,8 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                                   style: Theme.of(context).textTheme.titleLarge,
                                 ),
                                 TextButton(
-                                  onPressed: () => _pickSurahForPrayer(key),
+                                  onPressed: () =>
+                                      _pickSurahForPrayer(l10n, key),
                                   child: Text(
                                     planned != null
                                         ? l10n.changeAction
@@ -207,46 +231,48 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                OutlinedButton(
-                                  onPressed: () => _logAction(
-                                    l10n,
-                                    prayer: key,
-                                    type: 'recited_in_salah',
-                                    surahId: surahId,
-                                    startAyah: startAyah,
-                                    endAyah: endAyah,
+                            if (planned != null || suggestion != null) ...[
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: () => _logAction(
+                                      l10n,
+                                      prayer: key,
+                                      type: 'recited_in_salah',
+                                      surahId: surahId,
+                                      startAyah: startAyah,
+                                      endAyah: endAyah,
+                                    ),
+                                    child: Text(l10n.recitedInSalah),
                                   ),
-                                  child: Text(l10n.recitedInSalah),
-                                ),
-                                OutlinedButton(
-                                  onPressed: () => _logAction(
-                                    l10n,
-                                    prayer: key,
-                                    type: 'recited_outside_salah',
-                                    surahId: surahId,
-                                    startAyah: startAyah,
-                                    endAyah: endAyah,
+                                  OutlinedButton(
+                                    onPressed: () => _logAction(
+                                      l10n,
+                                      prayer: key,
+                                      type: 'recited_outside_salah',
+                                      surahId: surahId,
+                                      startAyah: startAyah,
+                                      endAyah: endAyah,
+                                    ),
+                                    child: Text(l10n.recitedOutsideSalah),
                                   ),
-                                  child: Text(l10n.recitedOutsideSalah),
-                                ),
-                                OutlinedButton(
-                                  onPressed: () => _logAction(
-                                    l10n,
-                                    prayer: key,
-                                    type: 'needs_practice',
-                                    surahId: surahId,
-                                    startAyah: startAyah,
-                                    endAyah: endAyah,
+                                  OutlinedButton(
+                                    onPressed: () => _logAction(
+                                      l10n,
+                                      prayer: key,
+                                      type: 'needs_practice',
+                                      surahId: surahId,
+                                      startAyah: startAyah,
+                                      endAyah: endAyah,
+                                    ),
+                                    child: Text(l10n.needsAdditionalPractice),
                                   ),
-                                  child: Text(l10n.needsAdditionalPractice),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
