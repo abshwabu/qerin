@@ -5,6 +5,7 @@ import 'package:hifz_companion/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/language_selector.dart';
 import '../auth/presentation/auth_controller.dart';
+import '../community/data/community_repository.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
 import '../quran/domain/reciter.dart';
 import '../quran/presentation/reciter_controller.dart';
@@ -154,6 +155,63 @@ class ProfileScreen extends ConsumerWidget {
               ref
                   .read(authControllerProvider.notifier)
                   .updatePreferredLanguage(code);
+            },
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Notifications & Quiet Hours',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 10),
+          FutureBuilder<NotificationPrefsModel>(
+            future: ref
+                .read(communityRepositoryProvider)
+                .fetchNotificationPrefs(),
+            builder: (context, snapshot) {
+              final prefs = snapshot.data;
+              if (prefs == null) {
+                return const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('Notification preferences load when online.'),
+                  ),
+                );
+              }
+              return Card(
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: const Text('Session reminder'),
+                      value: prefs.sessionReminderEnabled,
+                      onChanged: (v) => ref
+                          .read(communityRepositoryProvider)
+                          .updateNotificationPrefs(sessionReminderEnabled: v),
+                    ),
+                    SwitchListTile(
+                      title: const Text('Due-revision reminder'),
+                      value: prefs.revisionReminderEnabled,
+                      onChanged: (v) => ref
+                          .read(communityRepositoryProvider)
+                          .updateNotificationPrefs(revisionReminderEnabled: v),
+                    ),
+                    SwitchListTile(
+                      title: const Text('Partner encouragement'),
+                      value: prefs.partnerEncouragementEnabled,
+                      onChanged: (v) => ref
+                          .read(communityRepositoryProvider)
+                          .updateNotificationPrefs(
+                            partnerEncouragementEnabled: v,
+                          ),
+                    ),
+                    ListTile(
+                      title: const Text('Quiet hours'),
+                      subtitle: Text(
+                        '${prefs.quietHoursStart} – ${prefs.quietHoursEnd} · Max 2 reminders/day',
+                      ),
+                    ),
+                  ],
+                ),
+              );
             },
           ),
           const SizedBox(height: 36),

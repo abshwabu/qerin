@@ -4,7 +4,9 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HifzPlanController;
 use App\Http\Controllers\Api\V1\JourneyController;
 use App\Http\Controllers\Api\V1\MemorizationSessionController;
+use App\Http\Controllers\Api\V1\NotificationPreferenceController;
 use App\Http\Controllers\Api\V1\OnboardingController;
+use App\Http\Controllers\Api\V1\PartnerController;
 use App\Http\Controllers\Api\V1\PortionController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\QuranController;
@@ -56,5 +58,16 @@ Route::prefix('v1')->group(function () {
         Route::get('/recovery/status', [RecoveryController::class, 'status']);
         Route::post('/recovery/rest', [RecoveryController::class, 'startRest']);
         Route::post('/recovery/resume', [RecoveryController::class, 'resume']);
+
+        Route::get('/partners/active', [PartnerController::class, 'active']);
+        Route::post('/partners/invite', [PartnerController::class, 'invite']);
+        Route::post('/partners/accept', [PartnerController::class, 'accept']);
+        Route::patch('/partners/privacy', [PartnerController::class, 'updatePrivacy']);
+        Route::post('/partners/{partnership}/checkin', [PartnerController::class, 'sendCheckin']);
+        Route::post('/partners/{partnership}/unpair', [PartnerController::class, 'unpair']);
+        Route::post('/partners/{partnership}/block', [PartnerController::class, 'block']);
+
+        Route::get('/notifications/preferences', [NotificationPreferenceController::class, 'show']);
+        Route::patch('/notifications/preferences', [NotificationPreferenceController::class, 'update']);
     });
 });
