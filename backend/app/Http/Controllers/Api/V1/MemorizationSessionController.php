@@ -13,6 +13,7 @@ use App\Models\MemorizationRecord;
 use App\Models\MemorizationSession;
 use App\Models\Portion;
 use App\Models\Surah;
+use App\Services\MilestoneService;
 use App\Services\RevisionEngine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -198,9 +199,12 @@ class MemorizationSessionController extends Controller
             return [$session, $record->fresh()];
         });
 
+        $unlockedMilestones = app(MilestoneService::class)->evaluateForUser($user);
+
         return response()->json([
             'session' => new MemorizationSessionResource($session),
             'record' => new MemorizationRecordResource($record),
+            'newly_unlocked_milestones' => $unlockedMilestones,
             'duplicate' => false,
         ], 201);
     }

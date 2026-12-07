@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\CompleteRevisionRequest;
 use App\Http\Resources\Api\V1\RevisionScheduleResource;
 use App\Models\RevisionLog;
 use App\Models\RevisionSchedule;
+use App\Services\MilestoneService;
 use App\Services\RevisionEngine;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -78,8 +79,11 @@ class RevisionController extends Controller
             $reviewedAt
         );
 
+        $unlocked = app(MilestoneService::class)->evaluateForUser($request->user());
+
         return response()->json([
             'data' => new RevisionScheduleResource($updated),
+            'newly_unlocked_milestones' => $unlocked,
         ]);
     }
 }

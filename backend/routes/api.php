@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HifzPlanController;
+use App\Http\Controllers\Api\V1\JourneyController;
 use App\Http\Controllers\Api\V1\MemorizationSessionController;
 use App\Http\Controllers\Api\V1\OnboardingController;
 use App\Http\Controllers\Api\V1\PortionController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\QuranController;
+use App\Http\Controllers\Api\V1\RecoveryController;
 use App\Http\Controllers\Api\V1\RevisionController;
 use App\Http\Controllers\Api\V1\SalahRevisionController;
 use Illuminate\Support\Facades\Route;
@@ -49,5 +51,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/salah-revisions', [SalahRevisionController::class, 'index']);
         Route::post('/salah-revisions/plan', [SalahRevisionController::class, 'plan']);
         Route::post('/salah-revisions/log', [SalahRevisionController::class, 'log']);
+
+        Route::get('/journey', [JourneyController::class, 'index']);
+        Route::get('/recovery/status', [RecoveryController::class, 'status']);
+        Route::post('/recovery/rest', [RecoveryController::class, 'startRest']);
+        Route::post('/recovery/resume', [RecoveryController::class, 'resume']);
     });
 });
