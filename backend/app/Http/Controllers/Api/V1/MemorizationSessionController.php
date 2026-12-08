@@ -51,12 +51,26 @@ class MemorizationSessionController extends Controller
             ]);
         }
 
-        $completedToday = MemorizationSession::query()
-            ->where('user_id', $user->id)
-            ->where('status', 'completed')
-            ->where('recall_quality', '!=', 'not_memorized')
-            ->whereDate('completed_at', Carbon::today())
-            ->exists();
+        $dateParam = $request->query('date');
+        $tzOffsetMinutes = (int) $request->query('tz_offset_minutes', 0);
+
+        if (is_string($dateParam) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateParam)) {
+            $localStartUtc = Carbon::parse($dateParam, 'UTC')->startOfDay()->subMinutes($tzOffsetMinutes);
+            $localEndUtc = $localStartUtc->copy()->addDay();
+            $completedToday = MemorizationSession::query()
+                ->where('user_id', $user->id)
+                ->where('status', 'completed')
+                ->where('recall_quality', '!=', 'not_memorized')
+                ->whereBetween('completed_at', [$localStartUtc, $localEndUtc])
+                ->exists();
+        } else {
+            $completedToday = MemorizationSession::query()
+                ->where('user_id', $user->id)
+                ->where('status', 'completed')
+                ->where('recall_quality', '!=', 'not_memorized')
+                ->whereDate('completed_at', Carbon::today())
+                ->exists();
+        }
 
         if ($completedToday) {
             return response()->json([

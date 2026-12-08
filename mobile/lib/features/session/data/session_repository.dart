@@ -114,7 +114,14 @@ class SessionRepository {
     String? lineRef;
 
     try {
-      final resp = await _dio.get<Map<String, dynamic>>('/sessions/today');
+      final tzOffset = DateTime.now().timeZoneOffset.inMinutes;
+      final resp = await _dio.get<Map<String, dynamic>>(
+        '/sessions/today',
+        queryParameters: {
+          'date': todayKey,
+          'tz_offset_minutes': tzOffset,
+        },
+      );
       final body = resp.data!;
       final surahJson = body['surah'] as Map<String, dynamic>?;
       if (surahJson != null) {
@@ -281,7 +288,14 @@ class SessionRepository {
       return true;
     }
     try {
-      final resp = await _dio.get<Map<String, dynamic>>('/sessions/today');
+      final tzOffset = DateTime.now().timeZoneOffset.inMinutes;
+      final resp = await _dio.get<Map<String, dynamic>>(
+        '/sessions/today',
+        queryParameters: {
+          'date': todayKey,
+          'tz_offset_minutes': tzOffset,
+        },
+      );
       final body = resp.data;
       if (body != null &&
           (body['completed_today'] == true ||
