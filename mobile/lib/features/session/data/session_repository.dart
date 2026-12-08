@@ -118,7 +118,7 @@ class SessionRepository {
       final resp = await _dio.get<Map<String, dynamic>>(
         '/sessions/today',
         queryParameters: {
-          'date': todayKey,
+          'date': _todayDateKey(),
           'tz_offset_minutes': tzOffset,
         },
       );
@@ -292,7 +292,7 @@ class SessionRepository {
       final resp = await _dio.get<Map<String, dynamic>>(
         '/sessions/today',
         queryParameters: {
-          'date': todayKey,
+          'date': _todayDateKey(),
           'tz_offset_minutes': tzOffset,
         },
       );
