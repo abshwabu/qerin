@@ -54,8 +54,12 @@ class SurahReaderScreen extends ConsumerWidget {
           );
         }
 
+        final isMushaf = startAyah == null && endAyah == null;
+
         return Scaffold(
+          backgroundColor: isMushaf ? const Color(0xFFFAF5EA) : null,
           appBar: AppBar(
+            backgroundColor: isMushaf ? const Color(0xFFFAF5EA) : null,
             title: Text(
               '${surah.number}. ${localizedSurahName(context, nameTransliteration: surah.nameTransliteration, nameArabic: surah.nameArabic, surahNumber: surah.number)}',
             ),
@@ -78,7 +82,7 @@ class SurahReaderScreen extends ConsumerWidget {
           body: QuranReaderWidget(
             surahNumber: surah.number,
             ayahs: ayahs,
-            mushafMode: startAyah == null && endAyah == null,
+            mushafMode: isMushaf,
             surahArabicName: surah.nameArabic,
           ),
         );

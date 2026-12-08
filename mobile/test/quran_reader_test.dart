@@ -106,7 +106,7 @@ void main() {
 
     expect(find.text('سُورَةُ الإخلاص'), findsOneWidget);
     expect(find.text('بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'), findsOneWidget);
-    expect(find.text('— ٦٠٤ —'), findsOneWidget);
+    expect(find.text('٦٠٤'), findsOneWidget);
   });
 
   test('PlaybackRepeatEngine repeats each ayah N times and loops range when enabled', () {
