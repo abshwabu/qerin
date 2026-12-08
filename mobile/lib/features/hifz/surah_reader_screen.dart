@@ -78,6 +78,8 @@ class SurahReaderScreen extends ConsumerWidget {
           body: QuranReaderWidget(
             surahNumber: surah.number,
             ayahs: ayahs,
+            mushafMode: startAyah == null && endAyah == null,
+            surahArabicName: surah.nameArabic,
           ),
         );
       },

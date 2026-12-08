@@ -84,6 +84,31 @@ void main() {
     expect(find.text('ٱللَّهُ ٱلصَّمَدُ'), findsOneWidget);
   });
 
+  testWidgets('QuranReaderWidget renders continuous Hafs Mushaf layout in mushafMode',
+      (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: QuranReaderWidget(
+              surahNumber: 112,
+              ayahs: sampleAyahs,
+              enableAudioControls: false,
+              mushafMode: true,
+              surahArabicName: 'الإخلاص',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('سُورَةُ الإخلاص'), findsOneWidget);
+    expect(find.text('بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'), findsOneWidget);
+    expect(find.text('— ٦٠٤ —'), findsOneWidget);
+  });
+
   test('PlaybackRepeatEngine repeats each ayah N times and loops range when enabled', () {
     // Repeat 1st ayah (index 0) up to 3x
     final r1 = PlaybackRepeatEngine.nextStep(
