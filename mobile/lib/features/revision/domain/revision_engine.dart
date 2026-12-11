@@ -30,6 +30,8 @@ class RevisionItem {
     required this.completionStatus,
     this.surahName,
     this.surahNameArabic,
+    this.estimatedMinutes = 1,
+    this.lineReference,
   });
 
   final int id;
@@ -46,6 +48,8 @@ class RevisionItem {
   final String completionStatus;
   final String? surahName;
   final String? surahNameArabic;
+  final int estimatedMinutes;
+  final String? lineReference;
 
   factory RevisionItem.fromJson(Map<String, dynamic> json) {
     final surah = json['surah'] as Map<String, dynamic>?;
@@ -64,6 +68,8 @@ class RevisionItem {
       completionStatus: (json['completion_status'] as String?) ?? 'pending',
       surahName: surah?['name_transliteration'] as String?,
       surahNameArabic: surah?['name_arabic'] as String?,
+      estimatedMinutes: (json['estimated_minutes'] as num?)?.toInt() ?? 1,
+      lineReference: json['line_reference'] as String?,
     );
   }
 }
@@ -144,6 +150,20 @@ class RevisionEngineLogic {
     );
   }
 
+  /// Split daily commitment minutes 50/50 between Hifz and Revision.
+  static ({int dailyMinutes, int hifzMinutes, int revisionMinutes}) timeSplit(
+    int dailyMinutes,
+  ) {
+    final total = dailyMinutes < 2 ? 2 : dailyMinutes;
+    final revisionMinutes = (total ~/ 2).clamp(1, total);
+    final hifzMinutes = total - revisionMinutes;
+    return (
+      dailyMinutes: total,
+      hifzMinutes: hifzMinutes,
+      revisionMinutes: revisionMinutes,
+    );
+  }
+
   static int dailyCap(String preference, int dailyMinutes) {
     switch (preference) {
       case 'light':
@@ -188,5 +208,55 @@ class RevisionEngineLogic {
         return a.dueDate.compareTo(b.dueDate);
       });
     return sorted.take(cap).toList();
+  }
+
+  /// Automatically select today's recommended revision items fitting the user's
+  /// revision time budget (50% of daily commitment) and daily cap.
+  static List<RevisionItem> selectForBudget({
+    required List<RevisionItem> dueItems,
+    required List<RevisionItem> allItems,
+    required int revisionMinutesBudget,
+    required int cap,
+    required DateTime today,
+  }) {
+    final sortedDue = List<RevisionItem>.from(dueItems)
+      ..sort((a, b) {
+        final scoreCmp =
+            priorityScore(b, today).compareTo(priorityScore(a, today));
+        if (scoreCmp != 0) return scoreCmp;
+        return a.dueDate.compareTo(b.dueDate);
+      });
+
+    final selected = <RevisionItem>[];
+    var usedMinutes = 0;
+
+    for (final item in sortedDue) {
+      if (selected.length >= cap) break;
+      final mins = item.estimatedMinutes < 1 ? 1 : item.estimatedMinutes;
+      if (selected.isNotEmpty && (usedMinutes + mins) > revisionMinutesBudget) {
+        continue;
+      }
+      selected.add(item);
+      usedMinutes += mins;
+    }
+
+    if (selected.isEmpty) {
+      final upcoming = allItems
+          .where((i) => i.dueDate.isAfter(today))
+          .toList()
+        ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      for (final item in upcoming) {
+        if (selected.length >= cap) break;
+        final mins = item.estimatedMinutes < 1 ? 1 : item.estimatedMinutes;
+        if (selected.isNotEmpty &&
+            (usedMinutes + mins) > revisionMinutesBudget) {
+          break;
+        }
+        selected.add(item);
+        usedMinutes += mins;
+      }
+    }
+
+    return selected;
   }
 }

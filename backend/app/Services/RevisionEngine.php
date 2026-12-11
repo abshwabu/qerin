@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Ayah;
 use App\Models\MemorizationRecord;
 use App\Models\RevisionLog;
 use App\Models\RevisionSchedule;
@@ -102,6 +103,81 @@ class RevisionEngine
         return max($currentInterval + 1, (int) round($currentInterval * $easeFactor));
     }
 
+    /**
+     * Split total daily commitment minutes 50/50 between Hifz and Revision.
+     * E.g. 20 min -> 10 min Hifz + 10 min Revision; 15 min -> 8 min Hifz + 7 min Revision.
+     *
+     * @return array{daily_minutes: int, hifz_minutes: int, revision_minutes: int}
+     */
+    public function timeSplitForUser(User $user): array
+    {
+        $plan = $user->activeHifzPlan()->first();
+        $dailyMinutes = max(2, (int) ($plan?->daily_minutes ?? $user->daily_goal_minutes ?? 15));
+
+        return $this->timeSplit($dailyMinutes);
+    }
+
+    /**
+     * @return array{daily_minutes: int, hifz_minutes: int, revision_minutes: int}
+     */
+    public function timeSplit(int $dailyMinutes): array
+    {
+        $total = max(2, $dailyMinutes);
+        $revisionMinutes = max(1, intdiv($total, 2));
+        $hifzMinutes = $total - $revisionMinutes;
+
+        return [
+            'daily_minutes' => $total,
+            'hifz_minutes' => $hifzMinutes,
+            'revision_minutes' => $revisionMinutes,
+        ];
+    }
+
+    /**
+     * Estimate revision time in minutes and Medina Mushaf line reference for a schedule.
+     * A fluent revision pace is ~5 Medina Mushaf lines per minute (15-line page ≈ 3 min, min 1 min).
+     *
+     * @return array{estimated_minutes: int, line_reference: ?string}
+     */
+    public function estimateScheduleEffort(RevisionSchedule $schedule): array
+    {
+        $ayahs = Ayah::query()
+            ->where('surah_id', $schedule->surah_id)
+            ->whereBetween('number_in_surah', [$schedule->start_ayah, $schedule->end_ayah])
+            ->orderBy('number_in_surah')
+            ->get(['page_number', 'line_start', 'line_end']);
+
+        if ($ayahs->isEmpty()) {
+            $ayahCount = max(1, ($schedule->end_ayah - $schedule->start_ayah) + 1);
+
+            return [
+                'estimated_minutes' => max(1, (int) ceil($ayahCount / 5)),
+                'line_reference' => null,
+            ];
+        }
+
+        $firstPage = $ayahs->first()->page_number;
+        $lastPage = $ayahs->last()->page_number;
+        $firstLine = $ayahs->where('page_number', $firstPage)->min('line_start');
+        $lastLine = $ayahs->where('page_number', $lastPage)->max('line_end');
+
+        if ($firstPage === $lastPage && $firstLine !== null && $lastLine !== null) {
+            $lines = max(1, ($lastLine - $firstLine) + 1);
+            $lineRef = $firstLine === $lastLine
+                ? "Page {$firstPage}, Line {$firstLine}"
+                : "Page {$firstPage}, Lines {$firstLine}–{$lastLine}";
+        } else {
+            $pageSpan = max(1, ($lastPage - $firstPage) + 1);
+            $lines = $pageSpan * 12;
+            $lineRef = "Pages {$firstPage}–{$lastPage}";
+        }
+
+        return [
+            'estimated_minutes' => max(1, (int) ceil($lines / 5)),
+            'line_reference' => $lineRef,
+        ];
+    }
+
     public function dailyCapForUser(User $user): int
     {
         $plan = $user->activeHifzPlan()->first();
@@ -165,14 +241,27 @@ class RevisionEngine
     }
 
     /**
-     * Prioritize due items, cap today's list, and spread any excess backlog over future days.
+     * Prioritize due items, automatically select today's recommended revision
+     * fitting the user's revision time budget (50% of daily commitment) and cap,
+     * and spread any excess backlog over future days.
      *
-     * @return array{due_today: Collection<int, RevisionSchedule>, total_overdue: int, daily_cap: int, spread_days: int}
+     * @return array{
+     *     due_today: Collection<int, RevisionSchedule>,
+     *     total_overdue: int,
+     *     daily_cap: int,
+     *     spread_days: int,
+     *     daily_minutes: int,
+     *     hifz_minutes_budget: int,
+     *     revision_minutes_budget: int,
+     *     recommended_minutes: int
+     * }
      */
     public function buildDailyQueue(User $user, ?Carbon $today = null): array
     {
         $today = ($today ?? now())->copy()->startOfDay();
         $cap = $this->dailyCapForUser($user);
+        $split = $this->timeSplitForUser($user);
+        $revisionBudget = $split['revision_minutes'];
 
         $dueItems = RevisionSchedule::query()
             ->with('surah')
@@ -187,12 +276,60 @@ class RevisionEngine
             ])
             ->values();
 
-        $dueToday = $sorted->take($cap);
-        $overflow = $sorted->slice($cap)->values();
-        $spreadDays = $overflow->isEmpty() ? 0 : (int) ceil($overflow->count() / $cap);
+        $selected = collect();
+        $usedMinutes = 0;
+
+        foreach ($sorted as $item) {
+            if ($selected->count() >= $cap) {
+                break;
+            }
+            $effort = $this->estimateScheduleEffort($item);
+            $item->setAttribute('estimated_minutes', $effort['estimated_minutes']);
+            $item->setAttribute('line_reference', $effort['line_reference']);
+
+            if ($selected->isNotEmpty() && ($usedMinutes + $effort['estimated_minutes']) > $revisionBudget) {
+                continue;
+            }
+
+            $selected->push($item);
+            $usedMinutes += $effort['estimated_minutes'];
+        }
+
+        // If nothing is due today yet, proactively recommend upcoming memorized portions
+        // that fit within today's revision time budget.
+        if ($selected->isEmpty()) {
+            $upcoming = RevisionSchedule::query()
+                ->with('surah')
+                ->where('user_id', $user->id)
+                ->whereDate('due_date', '>', $today->toDateString())
+                ->orderBy('due_date')
+                ->limit($cap * 2)
+                ->get();
+
+            foreach ($upcoming as $item) {
+                if ($selected->count() >= $cap) {
+                    break;
+                }
+                $effort = $this->estimateScheduleEffort($item);
+                $item->setAttribute('estimated_minutes', $effort['estimated_minutes']);
+                $item->setAttribute('line_reference', $effort['line_reference']);
+
+                if ($selected->isNotEmpty() && ($usedMinutes + $effort['estimated_minutes']) > $revisionBudget) {
+                    break;
+                }
+
+                $selected->push($item);
+                $usedMinutes += $effort['estimated_minutes'];
+            }
+        }
+
+        $selectedIds = $selected->pluck('id')->all();
+        $overflow = $sorted->reject(fn (RevisionSchedule $s) => in_array($s->id, $selectedIds, true))->values();
+        $spreadDays = $overflow->isEmpty() ? 0 : (int) ceil($overflow->count() / max(1, $selected->count()));
 
         if ($overflow->isNotEmpty()) {
-            foreach ($overflow->chunk($cap) as $dayOffset => $batch) {
+            $batchSize = max(1, $selected->count());
+            foreach ($overflow->chunk($batchSize) as $dayOffset => $batch) {
                 $targetDate = $today->copy()->addDays($dayOffset + 1)->toDateString();
                 $ids = $batch->pluck('id')->all();
                 RevisionSchedule::query()
@@ -202,10 +339,14 @@ class RevisionEngine
         }
 
         return [
-            'due_today' => $dueToday,
+            'due_today' => $selected,
             'total_overdue' => $sorted->count(),
             'daily_cap' => $cap,
             'spread_days' => $spreadDays,
+            'daily_minutes' => $split['daily_minutes'],
+            'hifz_minutes_budget' => $split['hifz_minutes'],
+            'revision_minutes_budget' => $revisionBudget,
+            'recommended_minutes' => $usedMinutes,
         ];
     }
 

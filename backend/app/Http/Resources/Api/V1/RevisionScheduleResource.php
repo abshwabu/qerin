@@ -29,6 +29,8 @@ class RevisionScheduleResource extends JsonResource
             'last_quality' => $this->last_quality,
             'completion_status' => $this->completion_status,
             'last_reviewed_at' => $this->last_reviewed_at?->toIso8601String(),
+            'estimated_minutes' => (int) ($this->getAttribute('estimated_minutes') ?? 1),
+            'line_reference' => $this->getAttribute('line_reference'),
             'surah' => new SurahResource($this->whenLoaded('surah')),
         ];
     }

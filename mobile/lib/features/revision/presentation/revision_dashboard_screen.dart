@@ -21,6 +21,7 @@ class _RevisionDashboardScreenState
     extends ConsumerState<RevisionDashboardScreen> {
   RevisionDashboardData? _data;
   bool _loading = true;
+  final Set<int> _submittingIds = {};
 
   @override
   void initState() {
@@ -43,48 +44,29 @@ class _RevisionDashboardScreenState
     }
   }
 
-  Future<void> _rateRevision(
-    AppLocalizations l10n,
-    RevisionItem item,
-  ) async {
-    final quality = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${localizedSurahName(context, nameTransliteration: item.surahName, nameArabic: item.surahNameArabic, surahNumber: item.surahId)} (${item.startAyah}–${item.endAyah})',
-                style: Theme.of(ctx).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 16),
-              for (final opt in [
-                ('strong', l10n.qualityStrong),
-                ('moderate', l10n.qualityModerate),
-                ('weak', l10n.qualityWeak),
-                ('not_memorized', l10n.qualityNotMemorized),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx, opt.$1),
-                    child: Text(opt.$2),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (quality != null) {
+  Future<void> _markRevision(RevisionItem item, String quality) async {
+    if (_submittingIds.contains(item.id)) return;
+    setState(() => _submittingIds.add(item.id));
+    try {
       await ref
           .read(revisionRepositoryProvider)
           .completeRevision(item: item, quality: quality);
       await _load();
+    } finally {
+      if (mounted) {
+        setState(() => _submittingIds.remove(item.id));
+      }
+    }
+  }
+
+  void _openInMushaf(RevisionItem item) {
+    final base =
+        '/hifz/surah/${item.surahId}?start=${item.startAyah}&end=${item.endAyah}';
+    if (item.lineReference != null && item.lineReference!.isNotEmpty) {
+      final encoded = Uri.encodeQueryComponent(item.lineReference!);
+      context.push('$base&lineRef=$encoded');
+    } else {
+      context.push(base);
     }
   }
 
@@ -104,14 +86,7 @@ class _RevisionDashboardScreenState
                 children: [
                   _buildProgressCard(context, l10n, data),
                   const SizedBox(height: 24),
-                  _buildSection(
-                    context,
-                    l10n,
-                    title: l10n.dueTodayTitle(data.dueToday.length),
-                    items: data.dueToday,
-                    emptyText: l10n.dueTodayEmpty,
-                    allowReview: true,
-                  ),
+                  _buildRecommendedSection(context, l10n, data),
                   const SizedBox(height: 20),
                   _buildSection(
                     context,
@@ -149,9 +124,10 @@ class _RevisionDashboardScreenState
     AppLocalizations l10n,
     RevisionDashboardData data,
   ) {
-    final progress = data.dailyCap > 0
-        ? (data.completedTodayCount / data.dailyCap).clamp(0.0, 1.0)
-        : 0.0;
+    final totalTodayTarget =
+        (data.completedTodayCount + data.dueToday.length).clamp(1, 999);
+    final progress =
+        (data.completedTodayCount / totalTodayTarget).clamp(0.0, 1.0);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -170,8 +146,23 @@ class _RevisionDashboardScreenState
                 ?.copyWith(color: AppColors.warmSand),
           ),
           const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _TimePill(
+                label: '${data.hifzMinutesBudget} min Hifz',
+              ),
+              _TimePill(
+                label: '${data.revisionMinutesBudget} min Revision',
+                highlighted: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Text(
-            '${l10n.revisionProgressSummary(data.completedTodayCount, data.dailyCap)}'
+            '${l10n.revisionProgressSummary(data.completedTodayCount, totalTodayTarget)}'
+            '${data.recommendedMinutes > 0 ? ' · ~${data.recommendedMinutes} min left' : ''}'
             '${data.backlogSpreadDays > 0 ? l10n.revisionBacklogSpread(data.backlogSpreadDays) : ''}',
             style: Theme.of(context)
                 .textTheme
@@ -189,13 +180,95 @@ class _RevisionDashboardScreenState
     );
   }
 
+  Widget _buildRecommendedSection(
+    BuildContext context,
+    AppLocalizations l10n,
+    RevisionDashboardData data,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.dueTodayTitle(data.dueToday.length),
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 10),
+        if (data.dueToday.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                l10n.dueTodayEmpty,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          )
+        else
+          ...data.dueToday.map((item) {
+            final isSubmitting = _submittingIds.contains(item.id);
+            final surahTitle = localizedSurahName(
+              context,
+              nameTransliteration: item.surahName,
+              nameArabic: item.surahNameArabic,
+              surahNumber: item.surahId,
+            );
+            final portionLabel =
+                (item.lineReference != null && item.lineReference!.isNotEmpty)
+                    ? localizeLineReference(l10n, item.lineReference!)
+                    : '${item.startAyah}–${item.endAyah}';
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  leading: isSubmitting
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Checkbox(
+                          key: Key('revision_check_${item.id}'),
+                          value: false,
+                          onChanged: (checked) {
+                            if (checked == true) {
+                              _markRevision(item, 'strong');
+                            }
+                          },
+                        ),
+                  onTap: () => _openInMushaf(item),
+                  title: Text('$surahTitle · $portionLabel'),
+                  subtitle: Text(
+                    '~${item.estimatedMinutes} min · ${localizeRevisionCategory(l10n, item.category)}',
+                  ),
+                  trailing: IconButton(
+                    tooltip: l10n.qualityWeak,
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.inkMuted,
+                    ),
+                    onPressed: isSubmitting
+                        ? null
+                        : () => _markRevision(item, 'weak'),
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
   Widget _buildSection(
     BuildContext context,
     AppLocalizations l10n, {
     required String title,
     required List<RevisionItem> items,
     required String emptyText,
-    bool allowReview = false,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,34 +286,62 @@ class _RevisionDashboardScreenState
             ),
           )
         else
-          ...items.map(
-            (item) => Padding(
+          ...items.map((item) {
+            final surahTitle = localizedSurahName(
+              context,
+              nameTransliteration: item.surahName,
+              nameArabic: item.surahNameArabic,
+              surahNumber: item.surahId,
+            );
+            final portionLabel =
+                (item.lineReference != null && item.lineReference!.isNotEmpty)
+                    ? localizeLineReference(l10n, item.lineReference!)
+                    : '${item.startAyah}–${item.endAyah}';
+            return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
                 child: ListTile(
-                  onTap: () => context.push(
-                    '/hifz/surah/${item.surahId}?start=${item.startAyah}&end=${item.endAyah}',
-                  ),
-                  title: Text(
-                    '${localizedSurahName(context, nameTransliteration: item.surahName, nameArabic: item.surahNameArabic, surahNumber: item.surahId)} · ${item.startAyah}–${item.endAyah}',
-                  ),
+                  onTap: () => _openInMushaf(item),
+                  title: Text('$surahTitle · $portionLabel'),
                   subtitle: Text(
                     l10n.intervalCategoryLabel(
                       item.intervalDays,
                       localizeRevisionCategory(l10n, item.category),
                     ),
                   ),
-                  trailing: allowReview
-                      ? TextButton(
-                          onPressed: () => _rateRevision(l10n, item),
-                          child: Text(l10n.reviewAction),
-                        )
-                      : null,
                 ),
               ),
-            ),
-          ),
+            );
+          }),
       ],
+    );
+  }
+}
+
+class _TimePill extends StatelessWidget {
+  const _TimePill({
+    required this.label,
+    this.highlighted = false,
+  });
+
+  final String label;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: highlighted ? AppColors.warmSand : AppColors.deepForestLight,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: highlighted ? AppColors.deepForest : AppColors.offWhite,
+              fontWeight: FontWeight.w600,
+            ),
+      ),
     );
   }
 }

@@ -57,6 +57,10 @@ class RevisionController extends Controller
                 'completed_today_count' => $completedToday,
                 'daily_cap' => $queue['daily_cap'],
                 'backlog_spread_days' => $queue['spread_days'],
+                'daily_minutes' => $queue['daily_minutes'],
+                'hifz_minutes_budget' => $queue['hifz_minutes_budget'],
+                'revision_minutes_budget' => $queue['revision_minutes_budget'],
+                'recommended_minutes' => $queue['recommended_minutes'],
             ],
         ]);
     }

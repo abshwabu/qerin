@@ -61,4 +61,42 @@ void main() {
     expect(capped.length, 5);
     expect(capped.first.id, 10);
   });
+
+  test('RevisionEngineLogic splits commitment 50/50 and fits recommendations to budget', () {
+    final split20 = RevisionEngineLogic.timeSplit(20);
+    expect(split20.hifzMinutes, 10);
+    expect(split20.revisionMinutes, 10);
+
+    final split15 = RevisionEngineLogic.timeSplit(15);
+    expect(split15.hifzMinutes, 8);
+    expect(split15.revisionMinutes, 7);
+
+    final today = DateTime(2026, 12, 11);
+    final items = List.generate(5, (i) {
+      return RevisionItem(
+        id: i + 1,
+        surahId: 110 + i,
+        startAyah: 1,
+        endAyah: 4,
+        category: 'recent_revision',
+        dueDate: today,
+        intervalDays: 3,
+        easeFactor: 2.0,
+        lapseCount: 0,
+        consecutiveStrong: 0,
+        completionStatus: 'pending',
+        estimatedMinutes: 4,
+      );
+    });
+
+    // 10 min budget with 4-min portions should fit 2 portions (8 min <= 10 min).
+    final selected = RevisionEngineLogic.selectForBudget(
+      dueItems: items,
+      allItems: items,
+      revisionMinutesBudget: split20.revisionMinutes,
+      cap: 5,
+      today: today,
+    );
+    expect(selected.length, 2);
+  });
 }

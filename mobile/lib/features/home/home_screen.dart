@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../journey/data/journey_repository.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
+import '../revision/domain/revision_engine.dart';
 import '../session/data/session_repository.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -118,6 +119,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final completedToday =
         ref.watch(todayCommitmentCompletedProvider).valueOrNull ?? false;
     final recovery = _recovery;
+    final timeSplit = plan != null
+        ? RevisionEngineLogic.timeSplit(plan.dailyMinutes)
+        : null;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navHome)),
@@ -210,10 +214,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    plan != null
+                    plan != null && timeSplit != null
                         ? l10n.homePlanSummary(
                             plan.dailyLines,
-                            plan.dailyMinutes,
+                            timeSplit.hifzMinutes,
                             _localizedSessionTime(l10n, plan.sessionTime),
                           )
                         : l10n.homeDailyCommitmentDesc,
@@ -253,11 +257,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               subtitle: Text(
-                plan != null
-                    ? l10n.revisionCardSubtitle(
-                        plan.memorizedCount,
-                        _localizedPreference(l10n, plan.revisionPreference),
-                      )
+                plan != null && timeSplit != null
+                    ? '${timeSplit.revisionMinutes} min · ${l10n.revisionCardSubtitle(plan.memorizedCount, _localizedPreference(l10n, plan.revisionPreference))}'
                     : l10n.homePlaceholderDesc,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),

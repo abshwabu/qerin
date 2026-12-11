@@ -10,7 +10,7 @@ use Laravel\Sanctum\Sanctum;
 it('caps and spreads overdue backlog after a 14-day absence while prioritizing weak portions', function () {
     $this->artisan('quran:import')->assertSuccessful();
 
-    $user = User::factory()->create(['daily_goal_minutes' => 15]);
+    $user = User::factory()->create(['daily_goal_minutes' => 20]);
     Sanctum::actingAs($user);
 
     HifzPlan::create([
@@ -18,10 +18,10 @@ it('caps and spreads overdue backlog after a 14-day absence while prioritizing w
         'level' => 'beginner',
         'has_teacher' => false,
         'social_mode' => 'independent',
-        'daily_minutes' => 15,
+        'daily_minutes' => 20,
         'daily_lines' => 3,
         'session_time' => 'fajr',
-        'revision_preference' => 'balanced', // cap = 5
+        'revision_preference' => 'balanced',
         'pathway_surah_ids' => [],
         'is_active' => true,
     ]);
@@ -46,20 +46,65 @@ it('caps and spreads overdue backlog after a 14-day absence while prioritizing w
 
     $response = $this->getJson('/api/v1/revisions/dashboard');
     $response->assertOk()
-        ->assertJsonCount(5, 'due_today')
-        ->assertJsonPath('summary.daily_cap', 5)
-        ->assertJsonPath('summary.total_overdue_count', 12)
-        ->assertJsonPath('summary.backlog_spread_days', 2);
+        ->assertJsonPath('summary.daily_minutes', 20)
+        ->assertJsonPath('summary.hifz_minutes_budget', 10)
+        ->assertJsonPath('summary.revision_minutes_budget', 10)
+        ->assertJsonPath('summary.total_overdue_count', 12);
+
+    $dueTodayCount = count($response->json('due_today'));
+    expect($dueTodayCount)->toBeGreaterThanOrEqual(1)
+        ->and($dueTodayCount)->toBeLessThanOrEqual(5)
+        ->and($response->json('summary.recommended_minutes'))->toBeLessThanOrEqual(10)
+        ->and($response->json('summary.backlog_spread_days'))->toBeGreaterThanOrEqual(1);
 
     // Repeatedly forgotten surah (#12) must be first in due_today
     expect($response->json('due_today.0.surah_id'))->toBe($surahs[11]->id);
 
-    // Remaining 7 overdue items must have been spread to future dates (> today)
+    // Remaining overdue items must have been spread to future dates (> today)
     $remainingDueTodayOrEarlier = RevisionSchedule::query()
         ->where('user_id', $user->id)
         ->whereDate('due_date', '<=', now()->toDateString())
         ->count();
-    expect($remainingDueTodayOrEarlier)->toBe(5);
+    expect($remainingDueTodayOrEarlier)->toBe($dueTodayCount);
+});
+
+it('automatically recommends upcoming revision fitting half of daily commitment when nothing is due yet', function () {
+    $this->artisan('quran:import')->assertSuccessful();
+
+    $user = User::factory()->create(['daily_goal_minutes' => 20]);
+    Sanctum::actingAs($user);
+
+    HifzPlan::create([
+        'user_id' => $user->id,
+        'level' => 'beginner',
+        'has_teacher' => false,
+        'social_mode' => 'independent',
+        'daily_minutes' => 20,
+        'daily_lines' => 3,
+        'session_time' => 'fajr',
+        'revision_preference' => 'balanced',
+        'pathway_surah_ids' => [],
+        'is_active' => true,
+    ]);
+
+    $ikhlas = Surah::where('number', 112)->firstOrFail();
+    RevisionSchedule::create([
+        'user_id' => $user->id,
+        'surah_id' => $ikhlas->id,
+        'start_ayah' => 1,
+        'end_ayah' => 4,
+        'category' => 'recent_revision',
+        'due_date' => now()->addDays(2)->toDateString(),
+        'interval_days' => 3,
+        'completion_status' => 'pending',
+    ]);
+
+    $response = $this->getJson('/api/v1/revisions/dashboard');
+    $response->assertOk()
+        ->assertJsonCount(1, 'due_today')
+        ->assertJsonPath('due_today.0.surah_id', $ikhlas->id)
+        ->assertJsonPath('summary.hifz_minutes_budget', 10)
+        ->assertJsonPath('summary.revision_minutes_budget', 10);
 });
 
 it('records a revision log and schedules next due date on completion', function () {
