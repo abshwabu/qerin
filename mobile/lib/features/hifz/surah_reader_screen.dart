@@ -8,6 +8,20 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../quran/presentation/quran_reader_widget.dart';
 
+class _SurahReaderData {
+  const _SurahReaderData({
+    required this.surah,
+    required this.ayahs,
+    required this.mushafSegments,
+    required this.surahNamesByNumber,
+  });
+
+  final QuranSurahRow? surah;
+  final List<QuranAyahRow> ayahs;
+  final List<MushafLineSegmentRow> mushafSegments;
+  final Map<int, String> surahNamesByNumber;
+}
+
 class SurahReaderScreen extends ConsumerWidget {
   const SurahReaderScreen({
     super.key,
@@ -20,21 +34,51 @@ class SurahReaderScreen extends ConsumerWidget {
   final int? startAyah;
   final int? endAyah;
 
+  Future<_SurahReaderData> _load(QuranDatabase db) async {
+    final surah = await db.getSurahByNumber(surahNumber);
+    if (surah == null) {
+      return const _SurahReaderData(
+        surah: null,
+        ayahs: [],
+        mushafSegments: [],
+        surahNamesByNumber: {},
+      );
+    }
+
+    final isMushaf = startAyah == null && endAyah == null;
+    if (isMushaf) {
+      final allSurahs = await db.getAllSurahs();
+      final surahNames = {for (final s in allSurahs) s.number: s.nameArabic};
+      final ayahs = await db.getAyahsForPages(surah.pageStart, surah.pageEnd);
+      final segments =
+          await db.getMushafSegmentsForPages(surah.pageStart, surah.pageEnd);
+      return _SurahReaderData(
+        surah: surah,
+        ayahs: ayahs,
+        mushafSegments: segments,
+        surahNamesByNumber: surahNames,
+      );
+    }
+
+    final ayahs = await db.getAyahsForSurah(
+      surah.id,
+      startAyah: startAyah,
+      endAyah: endAyah,
+    );
+    return _SurahReaderData(
+      surah: surah,
+      ayahs: ayahs,
+      mushafSegments: const [],
+      surahNamesByNumber: {surah.number: surah.nameArabic},
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.watch(quranDatabaseProvider);
 
-    return FutureBuilder<(QuranSurahRow?, List<QuranAyahRow>)>(
-      future: () async {
-        final surah = await db.getSurahByNumber(surahNumber);
-        if (surah == null) return (null, <QuranAyahRow>[]);
-        final ayahs = await db.getAyahsForSurah(
-          surah.id,
-          startAyah: startAyah,
-          endAyah: endAyah,
-        );
-        return (surah, ayahs);
-      }(),
+    return FutureBuilder<_SurahReaderData>(
+      future: _load(db),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Scaffold(
@@ -42,8 +86,9 @@ class SurahReaderScreen extends ConsumerWidget {
           );
         }
 
-        final surah = snapshot.data!.$1;
-        final ayahs = snapshot.data!.$2;
+        final data = snapshot.data!;
+        final surah = data.surah;
+        final ayahs = data.ayahs;
 
         if (surah == null) {
           return Scaffold(
@@ -84,6 +129,8 @@ class SurahReaderScreen extends ConsumerWidget {
             ayahs: ayahs,
             mushafMode: isMushaf,
             surahArabicName: surah.nameArabic,
+            mushafLineSegments: data.mushafSegments,
+            surahNamesByNumber: data.surahNamesByNumber,
           ),
         );
       },

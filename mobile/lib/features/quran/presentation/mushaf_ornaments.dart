@@ -21,30 +21,35 @@ class MushafSurahBanner extends StatelessWidget {
   const MushafSurahBanner({
     super.key,
     required this.surahArabicName,
+    this.height = 42,
   });
 
   final String surahArabicName;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
+    final fontSize = (height * 0.44).clamp(16.0, 23.0);
     return SizedBox(
-      height: 58,
+      height: height,
       width: double.infinity,
       child: CustomPaint(
         painter: _SurahBannerPainter(),
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 56),
-            child: Text(
-              'سُورَةُ $surahArabicName',
-              textAlign: TextAlign.center,
-              textDirection: TextDirection.rtl,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.quranTextStyle(
-                fontSize: 23,
-                height: 1.3,
-                color: const Color(0xFF1A1A1A),
+            padding: const EdgeInsets.symmetric(horizontal: 52),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'سُورَةُ $surahArabicName',
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.rtl,
+                maxLines: 1,
+                style: AppTheme.quranTextStyle(
+                  fontSize: fontSize,
+                  height: 1.25,
+                  color: const Color(0xFF1A1A1A),
+                ),
               ),
             ),
           ),
@@ -93,31 +98,33 @@ class _SurahBannerPainter extends CustomPainter {
         ..strokeWidth = 1.0,
     );
 
-    // Ornate side rosettes
-    for (final cx in [28.0, w - 28.0]) {
+    // Ornate side rosettes scaled cleanly to banner height
+    final rosetteR = (h * 0.29).clamp(10.0, 17.0);
+    final insetX = rosetteR + 10.0;
+    for (final cx in [insetX, w - insetX]) {
       final cy = h / 2;
       canvas.drawCircle(
         Offset(cx, cy),
-        17,
+        rosetteR,
         Paint()..color = olive.withValues(alpha: 0.22),
       );
       canvas.drawCircle(
         Offset(cx, cy),
-        14,
+        rosetteR * 0.82,
         Paint()
           ..color = oliveDark
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.2,
       );
-      _drawStar(canvas, Offset(cx, cy), 11, 8, gold);
-      canvas.drawCircle(Offset(cx, cy), 5, Paint()..color = cream);
+      _drawStar(canvas, Offset(cx, cy), rosetteR * 0.65, 8, gold);
+      canvas.drawCircle(Offset(cx, cy), rosetteR * 0.30, Paint()..color = cream);
     }
 
     // Center cream cartouche
-    final cartoucheWidth = (w - 112).clamp(120.0, w);
+    final cartoucheWidth = (w - (insetX * 2 + rosetteR * 2 + 8)).clamp(120.0, w);
     final cartoucheLeft = (w - cartoucheWidth) / 2;
     final cartoucheRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(cartoucheLeft, 7, cartoucheWidth, h - 14),
+      Rect.fromLTWH(cartoucheLeft, 6, cartoucheWidth, h - 12),
       const Radius.circular(18),
     );
     canvas.drawRRect(cartoucheRect, Paint()..color = cream);
@@ -248,4 +255,52 @@ class _AyahRosettePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AyahRosettePainter oldDelegate) =>
       oldDelegate.highlighted != highlighted;
+}
+
+/// Ornate Medina Mushaf double-bordered illumination frame used for the
+/// opening pages (Page 1: Al-Fatiha, Page 2: Start of Al-Baqarah).
+class MushafOpeningPageFrame extends StatelessWidget {
+  const MushafOpeningPageFrame({
+    super.key,
+    required this.child,
+  });
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEBE3CE),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFF3E5634),
+          width: 2.0,
+        ),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFAF5EA),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: const Color(0xFFA67C52),
+            width: 1.2,
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: const Color(0xFF567349).withValues(alpha: 0.45),
+              width: 1.0,
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
 }

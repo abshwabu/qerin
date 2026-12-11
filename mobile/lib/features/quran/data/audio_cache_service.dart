@@ -38,6 +38,15 @@ class AudioCacheService {
     return file.existsSync() && file.lengthSync() > 0;
   }
 
+  int _surahForAyah(QuranAyahRow ayah, int fallbackSurahNumber) {
+    final colonIdx = ayah.verseKey.indexOf(':');
+    if (colonIdx > 0) {
+      return int.tryParse(ayah.verseKey.substring(0, colonIdx)) ??
+          fallbackSurahNumber;
+    }
+    return fallbackSurahNumber;
+  }
+
   Future<bool> isRangeCached({
     required ReciterOption reciter,
     required int surahNumber,
@@ -46,7 +55,7 @@ class AudioCacheService {
     for (final ayah in ayahs) {
       final cached = await isAyahCached(
         reciter: reciter,
-        surahNumber: surahNumber,
+        surahNumber: _surahForAyah(ayah, surahNumber),
         ayahNumber: ayah.numberInSurah,
       );
       if (!cached) return false;
@@ -62,14 +71,15 @@ class AudioCacheService {
   }) async {
     for (var i = 0; i < ayahs.length; i++) {
       final ayah = ayahs[i];
+      final ayahSurah = _surahForAyah(ayah, surahNumber);
       final file = await localFileFor(
         reciter: reciter,
-        surahNumber: surahNumber,
+        surahNumber: ayahSurah,
         ayahNumber: ayah.numberInSurah,
       );
       if (!file.existsSync() || file.lengthSync() == 0) {
         await file.parent.create(recursive: true);
-        final url = reciter.audioUrlFor(surahNumber, ayah.numberInSurah);
+        final url = reciter.audioUrlFor(ayahSurah, ayah.numberInSurah);
         await _dio.download(url, file.path);
       }
       onProgress?.call(i + 1, ayahs.length);

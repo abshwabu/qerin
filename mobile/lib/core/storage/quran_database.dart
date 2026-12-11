@@ -60,12 +60,29 @@ class Portions extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Surahs, Ayahs, Portions])
+@DataClassName('MushafLineSegmentRow')
+class MushafLineSegments extends Table {
+  IntColumn get id => integer()();
+  IntColumn get pageNumber => integer()();
+  IntColumn get lineNumber => integer()();
+  IntColumn get segmentOrder => integer()();
+  TextColumn get lineType => text()();
+  IntColumn get surahNumber => integer()();
+  IntColumn get ayahId => integer().nullable()();
+  IntColumn get numberInSurah => integer().nullable()();
+  TextColumn get textUthmani => text()();
+  IntColumn get hasAyahEnd => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Surahs, Ayahs, Portions, MushafLineSegments])
 class QuranDatabase extends _$QuranDatabase {
   QuranDatabase() : super(_openReadOnlyAssetDb());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   Future<List<QuranSurahRow>> getAllSurahs() {
     return (select(surahs)..orderBy([(t) => OrderingTerm.asc(t.number)])).get();
@@ -92,6 +109,35 @@ class QuranDatabase extends _$QuranDatabase {
     return query.get();
   }
 
+  Future<List<QuranAyahRow>> getAyahsForPages(int startPage, int endPage) {
+    final query = select(ayahs)
+      ..where(
+        (t) =>
+            t.pageNumber.isBiggerOrEqualValue(startPage) &
+            t.pageNumber.isSmallerOrEqualValue(endPage),
+      )
+      ..orderBy([(t) => OrderingTerm.asc(t.globalNumber)]);
+    return query.get();
+  }
+
+  Future<List<MushafLineSegmentRow>> getMushafSegmentsForPages(
+    int startPage,
+    int endPage,
+  ) {
+    final query = select(mushafLineSegments)
+      ..where(
+        (t) =>
+            t.pageNumber.isBiggerOrEqualValue(startPage) &
+            t.pageNumber.isSmallerOrEqualValue(endPage),
+      )
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.pageNumber),
+        (t) => OrderingTerm.asc(t.lineNumber),
+        (t) => OrderingTerm.asc(t.segmentOrder),
+      ]);
+    return query.get();
+  }
+
   Future<QuranPortionRow?> suggestNextPortion({int? afterSequenceOrder}) {
     final query = select(portions)
       ..orderBy([(t) => OrderingTerm.asc(t.sequenceOrder)])
@@ -108,7 +154,14 @@ class QuranDatabase extends _$QuranDatabase {
 LazyDatabase _openReadOnlyAssetDb() {
   return LazyDatabase(() async {
     final docsDir = await getApplicationDocumentsDirectory();
-    final dbFile = File(p.join(docsDir.path, 'quran_v1.sqlite'));
+    final legacyFile = File(p.join(docsDir.path, 'quran_v1.sqlite'));
+    if (await legacyFile.exists()) {
+      try {
+        await legacyFile.delete();
+      } catch (_) {}
+    }
+
+    final dbFile = File(p.join(docsDir.path, 'quran_v2.sqlite'));
 
     if (!await dbFile.exists()) {
       final data = await rootBundle.load('assets/quran/quran.sqlite');

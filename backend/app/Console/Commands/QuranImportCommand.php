@@ -78,7 +78,7 @@ class QuranImportCommand extends Command
         });
 
         if ($this->option('export-mobile')) {
-            $this->exportMobileSqlite();
+            $this->exportMobileSqlite($verses);
         }
 
         $this->info('Quran data import completed successfully.');
@@ -112,19 +112,44 @@ class QuranImportCommand extends Command
         for ($page = 1; $page <= 604; $page++) {
             $pageVerses = Http::timeout(30)->get("https://api.quran.com/api/v4/verses/by_page/{$page}", [
                 'words' => 'true',
-                'word_fields' => 'line_number',
+                'word_fields' => 'line_number,text_uthmani,char_type_name',
                 'fields' => 'text_uthmani,juz_number,hizb_number,rub_el_hizb_number,page_number,sajdah_number',
                 'per_page' => 50,
             ])->throw()->json('verses');
 
             foreach ($pageVerses as $v) {
-                $lines = collect($v['words'] ?? [])
-                    ->pluck('line_number')
-                    ->filter()
-                    ->unique()
-                    ->sort()
-                    ->values()
-                    ->all();
+                $segmentsByLine = [];
+                foreach ($v['words'] ?? [] as $word) {
+                    $lineNum = (int) ($word['line_number'] ?? 0);
+                    if ($lineNum <= 0) {
+                        continue;
+                    }
+                    if (! isset($segmentsByLine[$lineNum])) {
+                        $segmentsByLine[$lineNum] = [
+                            'line' => $lineNum,
+                            'words' => [],
+                            'end' => false,
+                        ];
+                    }
+                    if (($word['char_type_name'] ?? 'word') === 'end') {
+                        $segmentsByLine[$lineNum]['end'] = true;
+                    } else {
+                        $wordText = trim((string) ($word['text_uthmani'] ?? $word['text'] ?? ''));
+                        if ($wordText !== '') {
+                            $segmentsByLine[$lineNum]['words'][] = $wordText;
+                        }
+                    }
+                }
+                ksort($segmentsByLine);
+                $lines = array_keys($segmentsByLine);
+                $lineSegments = array_values(array_map(
+                    fn (array $seg) => [
+                        'line' => $seg['line'],
+                        'text' => implode(' ', $seg['words']),
+                        'end' => $seg['end'],
+                    ],
+                    $segmentsByLine
+                ));
 
                 $allVerses[] = [
                     'id' => $v['id'],
@@ -137,6 +162,7 @@ class QuranImportCommand extends Command
                     'page_number' => $v['page_number'],
                     'sajdah_number' => $v['sajdah_number'],
                     'line_numbers' => $lines,
+                    'line_segments' => $lineSegments,
                 ];
             }
         }
@@ -408,7 +434,10 @@ class QuranImportCommand extends Command
         }
     }
 
-    private function exportMobileSqlite(): void
+    /**
+     * @param  array<int, array<string, mixed>>  $verses
+     */
+    private function exportMobileSqlite(array $verses): void
     {
         $targetDir = base_path('../mobile/assets/quran');
         if (! is_dir($targetDir)) {
@@ -462,12 +491,27 @@ class QuranImportCommand extends Command
                 line_count INTEGER NOT NULL,
                 sequence_order INTEGER NOT NULL
             );
+            CREATE TABLE mushaf_line_segments (
+                id INTEGER PRIMARY KEY,
+                page_number INTEGER NOT NULL,
+                line_number INTEGER NOT NULL,
+                segment_order INTEGER NOT NULL,
+                line_type TEXT NOT NULL,
+                surah_number INTEGER NOT NULL,
+                ayah_id INTEGER,
+                number_in_surah INTEGER,
+                text_uthmani TEXT NOT NULL,
+                has_ayah_end INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX idx_mushaf_line_segments_page ON mushaf_line_segments(page_number, line_number, segment_order);
         ');
 
         $pdo->beginTransaction();
 
+        $surahNamesByNumber = [];
         $surahStmt = $pdo->prepare('INSERT INTO surahs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         foreach (Surah::query()->orderBy('number')->cursor() as $s) {
+            $surahNamesByNumber[$s->number] = $s->name_arabic;
             $surahStmt->execute([
                 $s->id, $s->number, $s->name_arabic, $s->name_english,
                 $s->name_transliteration, $s->revelation_place,
@@ -475,8 +519,10 @@ class QuranImportCommand extends Command
             ]);
         }
 
+        $ayahIdByKey = [];
         $ayahStmt = $pdo->prepare('INSERT INTO ayahs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         foreach (Ayah::query()->orderBy('global_number')->cursor() as $a) {
+            $ayahIdByKey[$a->verse_key] = $a->id;
             $ayahStmt->execute([
                 $a->id, $a->surah_id, $a->number_in_surah, $a->global_number,
                 $a->verse_key, $a->text_uthmani, $a->juz_number, $a->hizb_number,
@@ -494,7 +540,141 @@ class QuranImportCommand extends Command
             ]);
         }
 
+        $this->populateMushafLineSegments($pdo, $verses, $surahNamesByNumber, $ayahIdByKey);
+
         $pdo->commit();
         $this->info("Exported compact offline Quran SQLite bundle to {$sqlitePath}");
+    }
+
+    /**
+     * Build exact Medina Mushaf 15-line page segments (surah_header, basmalah, and text).
+     *
+     * @param  array<int, array<string, mixed>>  $verses
+     * @param  array<int, string>  $surahNamesByNumber
+     * @param  array<string, int>  $ayahIdByKey
+     */
+    private function populateMushafLineSegments(
+        \PDO $pdo,
+        array $verses,
+        array $surahNamesByNumber,
+        array $ayahIdByKey,
+    ): void {
+        $basmalah = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
+        $byPageLine = [];
+
+        foreach ($verses as $v) {
+            [$surahNumber] = array_map('intval', explode(':', $v['verse_key']));
+            $pageNumber = (int) $v['page_number'];
+            $ayahId = $ayahIdByKey[$v['verse_key']] ?? null;
+            $numberInSurah = (int) $v['verse_number'];
+            $segments = $v['line_segments'] ?? [];
+
+            // Fallback if archive lacks word-level line_segments
+            if ($segments === []) {
+                $lineNumbers = $v['line_numbers'] ?? [1];
+                $firstLine = (int) ($lineNumbers[0] ?? 1);
+                $segments = [[
+                    'line' => $firstLine,
+                    'text' => (string) $v['text_uthmani'],
+                    'end' => true,
+                ]];
+            }
+
+            // Place surah title header and Basmalah right before verse 1 of each surah.
+            if ($numberInSurah === 1) {
+                $firstLine = (int) $segments[0]['line'];
+                $surahArabic = $surahNamesByNumber[$surahNumber] ?? '';
+                $hasBasmalah = $surahNumber !== 1 && $surahNumber !== 9;
+
+                if (! $hasBasmalah) {
+                    // Surah 1 (Al-Fatiha) and Surah 9 (At-Tawbah): only surah header on line before verse 1
+                    $headerPage = $firstLine >= 2 ? $pageNumber : $pageNumber - 1;
+                    $headerLine = $firstLine >= 2 ? $firstLine - 1 : 15;
+                    $byPageLine[$headerPage][$headerLine][] = [
+                        'line_type' => 'surah_header',
+                        'surah_number' => $surahNumber,
+                        'ayah_id' => null,
+                        'number_in_surah' => null,
+                        'text_uthmani' => $surahArabic,
+                        'has_ayah_end' => 0,
+                    ];
+                } else {
+                    // Standard surah: Basmalah 1 line before verse 1, surah header 2 lines before verse 1.
+                    if ($firstLine >= 3) {
+                        $headerPage = $pageNumber;
+                        $headerLine = $firstLine - 2;
+                        $basmalahPage = $pageNumber;
+                        $basmalahLine = $firstLine - 1;
+                    } elseif ($firstLine === 2) {
+                        // Surah header sits on line 15 of previous page, Basmalah on line 1 of this page
+                        $headerPage = $pageNumber - 1;
+                        $headerLine = 15;
+                        $basmalahPage = $pageNumber;
+                        $basmalahLine = 1;
+                    } else {
+                        // Edge case: verse 1 on line 1 => header on line 14, Basmalah on line 15 of previous page
+                        $headerPage = $pageNumber - 1;
+                        $headerLine = 14;
+                        $basmalahPage = $pageNumber - 1;
+                        $basmalahLine = 15;
+                    }
+
+                    $byPageLine[$headerPage][$headerLine][] = [
+                        'line_type' => 'surah_header',
+                        'surah_number' => $surahNumber,
+                        'ayah_id' => null,
+                        'number_in_surah' => null,
+                        'text_uthmani' => $surahArabic,
+                        'has_ayah_end' => 0,
+                    ];
+                    $byPageLine[$basmalahPage][$basmalahLine][] = [
+                        'line_type' => 'basmalah',
+                        'surah_number' => $surahNumber,
+                        'ayah_id' => null,
+                        'number_in_surah' => null,
+                        'text_uthmani' => $basmalah,
+                        'has_ayah_end' => 0,
+                    ];
+                }
+            }
+
+            foreach ($segments as $seg) {
+                $lineNum = (int) $seg['line'];
+                $byPageLine[$pageNumber][$lineNum][] = [
+                    'line_type' => 'text',
+                    'surah_number' => $surahNumber,
+                    'ayah_id' => $ayahId,
+                    'number_in_surah' => $numberInSurah,
+                    'text_uthmani' => (string) $seg['text'],
+                    'has_ayah_end' => ! empty($seg['end']) ? 1 : 0,
+                ];
+            }
+        }
+
+        ksort($byPageLine);
+        $stmt = $pdo->prepare(
+            'INSERT INTO mushaf_line_segments (id, page_number, line_number, segment_order, line_type, surah_number, ayah_id, number_in_surah, text_uthmani, has_ayah_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+
+        $id = 1;
+        foreach ($byPageLine as $pageNum => $lines) {
+            ksort($lines);
+            foreach ($lines as $lineNum => $segments) {
+                foreach ($segments as $order => $seg) {
+                    $stmt->execute([
+                        $id++,
+                        $pageNum,
+                        $lineNum,
+                        $order,
+                        $seg['line_type'],
+                        $seg['surah_number'],
+                        $seg['ayah_id'],
+                        $seg['number_in_surah'],
+                        $seg['text_uthmani'],
+                        $seg['has_ayah_end'],
+                    ]);
+                }
+            }
+        }
     }
 }

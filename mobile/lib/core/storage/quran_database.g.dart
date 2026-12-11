@@ -1534,17 +1534,538 @@ class PortionsCompanion extends UpdateCompanion<QuranPortionRow> {
   }
 }
 
+class $MushafLineSegmentsTable extends MushafLineSegments
+    with TableInfo<$MushafLineSegmentsTable, MushafLineSegmentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MushafLineSegmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _pageNumberMeta =
+      const VerificationMeta('pageNumber');
+  @override
+  late final GeneratedColumn<int> pageNumber = GeneratedColumn<int>(
+      'page_number', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _lineNumberMeta =
+      const VerificationMeta('lineNumber');
+  @override
+  late final GeneratedColumn<int> lineNumber = GeneratedColumn<int>(
+      'line_number', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _segmentOrderMeta =
+      const VerificationMeta('segmentOrder');
+  @override
+  late final GeneratedColumn<int> segmentOrder = GeneratedColumn<int>(
+      'segment_order', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _lineTypeMeta =
+      const VerificationMeta('lineType');
+  @override
+  late final GeneratedColumn<String> lineType = GeneratedColumn<String>(
+      'line_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _surahNumberMeta =
+      const VerificationMeta('surahNumber');
+  @override
+  late final GeneratedColumn<int> surahNumber = GeneratedColumn<int>(
+      'surah_number', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _ayahIdMeta = const VerificationMeta('ayahId');
+  @override
+  late final GeneratedColumn<int> ayahId = GeneratedColumn<int>(
+      'ayah_id', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _numberInSurahMeta =
+      const VerificationMeta('numberInSurah');
+  @override
+  late final GeneratedColumn<int> numberInSurah = GeneratedColumn<int>(
+      'number_in_surah', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _textUthmaniMeta =
+      const VerificationMeta('textUthmani');
+  @override
+  late final GeneratedColumn<String> textUthmani = GeneratedColumn<String>(
+      'text_uthmani', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _hasAyahEndMeta =
+      const VerificationMeta('hasAyahEnd');
+  @override
+  late final GeneratedColumn<int> hasAyahEnd = GeneratedColumn<int>(
+      'has_ayah_end', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        pageNumber,
+        lineNumber,
+        segmentOrder,
+        lineType,
+        surahNumber,
+        ayahId,
+        numberInSurah,
+        textUthmani,
+        hasAyahEnd
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'mushaf_line_segments';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<MushafLineSegmentRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('page_number')) {
+      context.handle(
+          _pageNumberMeta,
+          pageNumber.isAcceptableOrUnknown(
+              data['page_number']!, _pageNumberMeta));
+    } else if (isInserting) {
+      context.missing(_pageNumberMeta);
+    }
+    if (data.containsKey('line_number')) {
+      context.handle(
+          _lineNumberMeta,
+          lineNumber.isAcceptableOrUnknown(
+              data['line_number']!, _lineNumberMeta));
+    } else if (isInserting) {
+      context.missing(_lineNumberMeta);
+    }
+    if (data.containsKey('segment_order')) {
+      context.handle(
+          _segmentOrderMeta,
+          segmentOrder.isAcceptableOrUnknown(
+              data['segment_order']!, _segmentOrderMeta));
+    } else if (isInserting) {
+      context.missing(_segmentOrderMeta);
+    }
+    if (data.containsKey('line_type')) {
+      context.handle(_lineTypeMeta,
+          lineType.isAcceptableOrUnknown(data['line_type']!, _lineTypeMeta));
+    } else if (isInserting) {
+      context.missing(_lineTypeMeta);
+    }
+    if (data.containsKey('surah_number')) {
+      context.handle(
+          _surahNumberMeta,
+          surahNumber.isAcceptableOrUnknown(
+              data['surah_number']!, _surahNumberMeta));
+    } else if (isInserting) {
+      context.missing(_surahNumberMeta);
+    }
+    if (data.containsKey('ayah_id')) {
+      context.handle(_ayahIdMeta,
+          ayahId.isAcceptableOrUnknown(data['ayah_id']!, _ayahIdMeta));
+    }
+    if (data.containsKey('number_in_surah')) {
+      context.handle(
+          _numberInSurahMeta,
+          numberInSurah.isAcceptableOrUnknown(
+              data['number_in_surah']!, _numberInSurahMeta));
+    }
+    if (data.containsKey('text_uthmani')) {
+      context.handle(
+          _textUthmaniMeta,
+          textUthmani.isAcceptableOrUnknown(
+              data['text_uthmani']!, _textUthmaniMeta));
+    } else if (isInserting) {
+      context.missing(_textUthmaniMeta);
+    }
+    if (data.containsKey('has_ayah_end')) {
+      context.handle(
+          _hasAyahEndMeta,
+          hasAyahEnd.isAcceptableOrUnknown(
+              data['has_ayah_end']!, _hasAyahEndMeta));
+    } else if (isInserting) {
+      context.missing(_hasAyahEndMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MushafLineSegmentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MushafLineSegmentRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      pageNumber: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}page_number'])!,
+      lineNumber: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}line_number'])!,
+      segmentOrder: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}segment_order'])!,
+      lineType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}line_type'])!,
+      surahNumber: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}surah_number'])!,
+      ayahId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}ayah_id']),
+      numberInSurah: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}number_in_surah']),
+      textUthmani: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}text_uthmani'])!,
+      hasAyahEnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}has_ayah_end'])!,
+    );
+  }
+
+  @override
+  $MushafLineSegmentsTable createAlias(String alias) {
+    return $MushafLineSegmentsTable(attachedDatabase, alias);
+  }
+}
+
+class MushafLineSegmentRow extends DataClass
+    implements Insertable<MushafLineSegmentRow> {
+  final int id;
+  final int pageNumber;
+  final int lineNumber;
+  final int segmentOrder;
+  final String lineType;
+  final int surahNumber;
+  final int? ayahId;
+  final int? numberInSurah;
+  final String textUthmani;
+  final int hasAyahEnd;
+  const MushafLineSegmentRow(
+      {required this.id,
+      required this.pageNumber,
+      required this.lineNumber,
+      required this.segmentOrder,
+      required this.lineType,
+      required this.surahNumber,
+      this.ayahId,
+      this.numberInSurah,
+      required this.textUthmani,
+      required this.hasAyahEnd});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['page_number'] = Variable<int>(pageNumber);
+    map['line_number'] = Variable<int>(lineNumber);
+    map['segment_order'] = Variable<int>(segmentOrder);
+    map['line_type'] = Variable<String>(lineType);
+    map['surah_number'] = Variable<int>(surahNumber);
+    if (!nullToAbsent || ayahId != null) {
+      map['ayah_id'] = Variable<int>(ayahId);
+    }
+    if (!nullToAbsent || numberInSurah != null) {
+      map['number_in_surah'] = Variable<int>(numberInSurah);
+    }
+    map['text_uthmani'] = Variable<String>(textUthmani);
+    map['has_ayah_end'] = Variable<int>(hasAyahEnd);
+    return map;
+  }
+
+  MushafLineSegmentsCompanion toCompanion(bool nullToAbsent) {
+    return MushafLineSegmentsCompanion(
+      id: Value(id),
+      pageNumber: Value(pageNumber),
+      lineNumber: Value(lineNumber),
+      segmentOrder: Value(segmentOrder),
+      lineType: Value(lineType),
+      surahNumber: Value(surahNumber),
+      ayahId:
+          ayahId == null && nullToAbsent ? const Value.absent() : Value(ayahId),
+      numberInSurah: numberInSurah == null && nullToAbsent
+          ? const Value.absent()
+          : Value(numberInSurah),
+      textUthmani: Value(textUthmani),
+      hasAyahEnd: Value(hasAyahEnd),
+    );
+  }
+
+  factory MushafLineSegmentRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MushafLineSegmentRow(
+      id: serializer.fromJson<int>(json['id']),
+      pageNumber: serializer.fromJson<int>(json['pageNumber']),
+      lineNumber: serializer.fromJson<int>(json['lineNumber']),
+      segmentOrder: serializer.fromJson<int>(json['segmentOrder']),
+      lineType: serializer.fromJson<String>(json['lineType']),
+      surahNumber: serializer.fromJson<int>(json['surahNumber']),
+      ayahId: serializer.fromJson<int?>(json['ayahId']),
+      numberInSurah: serializer.fromJson<int?>(json['numberInSurah']),
+      textUthmani: serializer.fromJson<String>(json['textUthmani']),
+      hasAyahEnd: serializer.fromJson<int>(json['hasAyahEnd']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'pageNumber': serializer.toJson<int>(pageNumber),
+      'lineNumber': serializer.toJson<int>(lineNumber),
+      'segmentOrder': serializer.toJson<int>(segmentOrder),
+      'lineType': serializer.toJson<String>(lineType),
+      'surahNumber': serializer.toJson<int>(surahNumber),
+      'ayahId': serializer.toJson<int?>(ayahId),
+      'numberInSurah': serializer.toJson<int?>(numberInSurah),
+      'textUthmani': serializer.toJson<String>(textUthmani),
+      'hasAyahEnd': serializer.toJson<int>(hasAyahEnd),
+    };
+  }
+
+  MushafLineSegmentRow copyWith(
+          {int? id,
+          int? pageNumber,
+          int? lineNumber,
+          int? segmentOrder,
+          String? lineType,
+          int? surahNumber,
+          Value<int?> ayahId = const Value.absent(),
+          Value<int?> numberInSurah = const Value.absent(),
+          String? textUthmani,
+          int? hasAyahEnd}) =>
+      MushafLineSegmentRow(
+        id: id ?? this.id,
+        pageNumber: pageNumber ?? this.pageNumber,
+        lineNumber: lineNumber ?? this.lineNumber,
+        segmentOrder: segmentOrder ?? this.segmentOrder,
+        lineType: lineType ?? this.lineType,
+        surahNumber: surahNumber ?? this.surahNumber,
+        ayahId: ayahId.present ? ayahId.value : this.ayahId,
+        numberInSurah:
+            numberInSurah.present ? numberInSurah.value : this.numberInSurah,
+        textUthmani: textUthmani ?? this.textUthmani,
+        hasAyahEnd: hasAyahEnd ?? this.hasAyahEnd,
+      );
+  MushafLineSegmentRow copyWithCompanion(MushafLineSegmentsCompanion data) {
+    return MushafLineSegmentRow(
+      id: data.id.present ? data.id.value : this.id,
+      pageNumber:
+          data.pageNumber.present ? data.pageNumber.value : this.pageNumber,
+      lineNumber:
+          data.lineNumber.present ? data.lineNumber.value : this.lineNumber,
+      segmentOrder: data.segmentOrder.present
+          ? data.segmentOrder.value
+          : this.segmentOrder,
+      lineType: data.lineType.present ? data.lineType.value : this.lineType,
+      surahNumber:
+          data.surahNumber.present ? data.surahNumber.value : this.surahNumber,
+      ayahId: data.ayahId.present ? data.ayahId.value : this.ayahId,
+      numberInSurah: data.numberInSurah.present
+          ? data.numberInSurah.value
+          : this.numberInSurah,
+      textUthmani:
+          data.textUthmani.present ? data.textUthmani.value : this.textUthmani,
+      hasAyahEnd:
+          data.hasAyahEnd.present ? data.hasAyahEnd.value : this.hasAyahEnd,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MushafLineSegmentRow(')
+          ..write('id: $id, ')
+          ..write('pageNumber: $pageNumber, ')
+          ..write('lineNumber: $lineNumber, ')
+          ..write('segmentOrder: $segmentOrder, ')
+          ..write('lineType: $lineType, ')
+          ..write('surahNumber: $surahNumber, ')
+          ..write('ayahId: $ayahId, ')
+          ..write('numberInSurah: $numberInSurah, ')
+          ..write('textUthmani: $textUthmani, ')
+          ..write('hasAyahEnd: $hasAyahEnd')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, pageNumber, lineNumber, segmentOrder,
+      lineType, surahNumber, ayahId, numberInSurah, textUthmani, hasAyahEnd);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MushafLineSegmentRow &&
+          other.id == this.id &&
+          other.pageNumber == this.pageNumber &&
+          other.lineNumber == this.lineNumber &&
+          other.segmentOrder == this.segmentOrder &&
+          other.lineType == this.lineType &&
+          other.surahNumber == this.surahNumber &&
+          other.ayahId == this.ayahId &&
+          other.numberInSurah == this.numberInSurah &&
+          other.textUthmani == this.textUthmani &&
+          other.hasAyahEnd == this.hasAyahEnd);
+}
+
+class MushafLineSegmentsCompanion
+    extends UpdateCompanion<MushafLineSegmentRow> {
+  final Value<int> id;
+  final Value<int> pageNumber;
+  final Value<int> lineNumber;
+  final Value<int> segmentOrder;
+  final Value<String> lineType;
+  final Value<int> surahNumber;
+  final Value<int?> ayahId;
+  final Value<int?> numberInSurah;
+  final Value<String> textUthmani;
+  final Value<int> hasAyahEnd;
+  const MushafLineSegmentsCompanion({
+    this.id = const Value.absent(),
+    this.pageNumber = const Value.absent(),
+    this.lineNumber = const Value.absent(),
+    this.segmentOrder = const Value.absent(),
+    this.lineType = const Value.absent(),
+    this.surahNumber = const Value.absent(),
+    this.ayahId = const Value.absent(),
+    this.numberInSurah = const Value.absent(),
+    this.textUthmani = const Value.absent(),
+    this.hasAyahEnd = const Value.absent(),
+  });
+  MushafLineSegmentsCompanion.insert({
+    this.id = const Value.absent(),
+    required int pageNumber,
+    required int lineNumber,
+    required int segmentOrder,
+    required String lineType,
+    required int surahNumber,
+    this.ayahId = const Value.absent(),
+    this.numberInSurah = const Value.absent(),
+    required String textUthmani,
+    required int hasAyahEnd,
+  })  : pageNumber = Value(pageNumber),
+        lineNumber = Value(lineNumber),
+        segmentOrder = Value(segmentOrder),
+        lineType = Value(lineType),
+        surahNumber = Value(surahNumber),
+        textUthmani = Value(textUthmani),
+        hasAyahEnd = Value(hasAyahEnd);
+  static Insertable<MushafLineSegmentRow> custom({
+    Expression<int>? id,
+    Expression<int>? pageNumber,
+    Expression<int>? lineNumber,
+    Expression<int>? segmentOrder,
+    Expression<String>? lineType,
+    Expression<int>? surahNumber,
+    Expression<int>? ayahId,
+    Expression<int>? numberInSurah,
+    Expression<String>? textUthmani,
+    Expression<int>? hasAyahEnd,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (pageNumber != null) 'page_number': pageNumber,
+      if (lineNumber != null) 'line_number': lineNumber,
+      if (segmentOrder != null) 'segment_order': segmentOrder,
+      if (lineType != null) 'line_type': lineType,
+      if (surahNumber != null) 'surah_number': surahNumber,
+      if (ayahId != null) 'ayah_id': ayahId,
+      if (numberInSurah != null) 'number_in_surah': numberInSurah,
+      if (textUthmani != null) 'text_uthmani': textUthmani,
+      if (hasAyahEnd != null) 'has_ayah_end': hasAyahEnd,
+    });
+  }
+
+  MushafLineSegmentsCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? pageNumber,
+      Value<int>? lineNumber,
+      Value<int>? segmentOrder,
+      Value<String>? lineType,
+      Value<int>? surahNumber,
+      Value<int?>? ayahId,
+      Value<int?>? numberInSurah,
+      Value<String>? textUthmani,
+      Value<int>? hasAyahEnd}) {
+    return MushafLineSegmentsCompanion(
+      id: id ?? this.id,
+      pageNumber: pageNumber ?? this.pageNumber,
+      lineNumber: lineNumber ?? this.lineNumber,
+      segmentOrder: segmentOrder ?? this.segmentOrder,
+      lineType: lineType ?? this.lineType,
+      surahNumber: surahNumber ?? this.surahNumber,
+      ayahId: ayahId ?? this.ayahId,
+      numberInSurah: numberInSurah ?? this.numberInSurah,
+      textUthmani: textUthmani ?? this.textUthmani,
+      hasAyahEnd: hasAyahEnd ?? this.hasAyahEnd,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (pageNumber.present) {
+      map['page_number'] = Variable<int>(pageNumber.value);
+    }
+    if (lineNumber.present) {
+      map['line_number'] = Variable<int>(lineNumber.value);
+    }
+    if (segmentOrder.present) {
+      map['segment_order'] = Variable<int>(segmentOrder.value);
+    }
+    if (lineType.present) {
+      map['line_type'] = Variable<String>(lineType.value);
+    }
+    if (surahNumber.present) {
+      map['surah_number'] = Variable<int>(surahNumber.value);
+    }
+    if (ayahId.present) {
+      map['ayah_id'] = Variable<int>(ayahId.value);
+    }
+    if (numberInSurah.present) {
+      map['number_in_surah'] = Variable<int>(numberInSurah.value);
+    }
+    if (textUthmani.present) {
+      map['text_uthmani'] = Variable<String>(textUthmani.value);
+    }
+    if (hasAyahEnd.present) {
+      map['has_ayah_end'] = Variable<int>(hasAyahEnd.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MushafLineSegmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('pageNumber: $pageNumber, ')
+          ..write('lineNumber: $lineNumber, ')
+          ..write('segmentOrder: $segmentOrder, ')
+          ..write('lineType: $lineType, ')
+          ..write('surahNumber: $surahNumber, ')
+          ..write('ayahId: $ayahId, ')
+          ..write('numberInSurah: $numberInSurah, ')
+          ..write('textUthmani: $textUthmani, ')
+          ..write('hasAyahEnd: $hasAyahEnd')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$QuranDatabase extends GeneratedDatabase {
   _$QuranDatabase(QueryExecutor e) : super(e);
   $QuranDatabaseManager get managers => $QuranDatabaseManager(this);
   late final $SurahsTable surahs = $SurahsTable(this);
   late final $AyahsTable ayahs = $AyahsTable(this);
   late final $PortionsTable portions = $PortionsTable(this);
+  late final $MushafLineSegmentsTable mushafLineSegments =
+      $MushafLineSegmentsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [surahs, ayahs, portions];
+  List<DatabaseSchemaEntity> get allSchemaEntities =>
+      [surahs, ayahs, portions, mushafLineSegments];
 }
 
 typedef $$SurahsTableCreateCompanionBuilder = SurahsCompanion Function({
@@ -2271,6 +2792,254 @@ typedef $$PortionsTableProcessedTableManager = ProcessedTableManager<
     ),
     QuranPortionRow,
     PrefetchHooks Function()>;
+typedef $$MushafLineSegmentsTableCreateCompanionBuilder
+    = MushafLineSegmentsCompanion Function({
+  Value<int> id,
+  required int pageNumber,
+  required int lineNumber,
+  required int segmentOrder,
+  required String lineType,
+  required int surahNumber,
+  Value<int?> ayahId,
+  Value<int?> numberInSurah,
+  required String textUthmani,
+  required int hasAyahEnd,
+});
+typedef $$MushafLineSegmentsTableUpdateCompanionBuilder
+    = MushafLineSegmentsCompanion Function({
+  Value<int> id,
+  Value<int> pageNumber,
+  Value<int> lineNumber,
+  Value<int> segmentOrder,
+  Value<String> lineType,
+  Value<int> surahNumber,
+  Value<int?> ayahId,
+  Value<int?> numberInSurah,
+  Value<String> textUthmani,
+  Value<int> hasAyahEnd,
+});
+
+class $$MushafLineSegmentsTableFilterComposer
+    extends Composer<_$QuranDatabase, $MushafLineSegmentsTable> {
+  $$MushafLineSegmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get pageNumber => $composableBuilder(
+      column: $table.pageNumber, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get lineNumber => $composableBuilder(
+      column: $table.lineNumber, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get segmentOrder => $composableBuilder(
+      column: $table.segmentOrder, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get lineType => $composableBuilder(
+      column: $table.lineType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get surahNumber => $composableBuilder(
+      column: $table.surahNumber, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get ayahId => $composableBuilder(
+      column: $table.ayahId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get numberInSurah => $composableBuilder(
+      column: $table.numberInSurah, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get textUthmani => $composableBuilder(
+      column: $table.textUthmani, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get hasAyahEnd => $composableBuilder(
+      column: $table.hasAyahEnd, builder: (column) => ColumnFilters(column));
+}
+
+class $$MushafLineSegmentsTableOrderingComposer
+    extends Composer<_$QuranDatabase, $MushafLineSegmentsTable> {
+  $$MushafLineSegmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get pageNumber => $composableBuilder(
+      column: $table.pageNumber, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get lineNumber => $composableBuilder(
+      column: $table.lineNumber, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get segmentOrder => $composableBuilder(
+      column: $table.segmentOrder,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lineType => $composableBuilder(
+      column: $table.lineType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get surahNumber => $composableBuilder(
+      column: $table.surahNumber, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get ayahId => $composableBuilder(
+      column: $table.ayahId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get numberInSurah => $composableBuilder(
+      column: $table.numberInSurah,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get textUthmani => $composableBuilder(
+      column: $table.textUthmani, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get hasAyahEnd => $composableBuilder(
+      column: $table.hasAyahEnd, builder: (column) => ColumnOrderings(column));
+}
+
+class $$MushafLineSegmentsTableAnnotationComposer
+    extends Composer<_$QuranDatabase, $MushafLineSegmentsTable> {
+  $$MushafLineSegmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get pageNumber => $composableBuilder(
+      column: $table.pageNumber, builder: (column) => column);
+
+  GeneratedColumn<int> get lineNumber => $composableBuilder(
+      column: $table.lineNumber, builder: (column) => column);
+
+  GeneratedColumn<int> get segmentOrder => $composableBuilder(
+      column: $table.segmentOrder, builder: (column) => column);
+
+  GeneratedColumn<String> get lineType =>
+      $composableBuilder(column: $table.lineType, builder: (column) => column);
+
+  GeneratedColumn<int> get surahNumber => $composableBuilder(
+      column: $table.surahNumber, builder: (column) => column);
+
+  GeneratedColumn<int> get ayahId =>
+      $composableBuilder(column: $table.ayahId, builder: (column) => column);
+
+  GeneratedColumn<int> get numberInSurah => $composableBuilder(
+      column: $table.numberInSurah, builder: (column) => column);
+
+  GeneratedColumn<String> get textUthmani => $composableBuilder(
+      column: $table.textUthmani, builder: (column) => column);
+
+  GeneratedColumn<int> get hasAyahEnd => $composableBuilder(
+      column: $table.hasAyahEnd, builder: (column) => column);
+}
+
+class $$MushafLineSegmentsTableTableManager extends RootTableManager<
+    _$QuranDatabase,
+    $MushafLineSegmentsTable,
+    MushafLineSegmentRow,
+    $$MushafLineSegmentsTableFilterComposer,
+    $$MushafLineSegmentsTableOrderingComposer,
+    $$MushafLineSegmentsTableAnnotationComposer,
+    $$MushafLineSegmentsTableCreateCompanionBuilder,
+    $$MushafLineSegmentsTableUpdateCompanionBuilder,
+    (
+      MushafLineSegmentRow,
+      BaseReferences<_$QuranDatabase, $MushafLineSegmentsTable,
+          MushafLineSegmentRow>
+    ),
+    MushafLineSegmentRow,
+    PrefetchHooks Function()> {
+  $$MushafLineSegmentsTableTableManager(
+      _$QuranDatabase db, $MushafLineSegmentsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MushafLineSegmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MushafLineSegmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MushafLineSegmentsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> pageNumber = const Value.absent(),
+            Value<int> lineNumber = const Value.absent(),
+            Value<int> segmentOrder = const Value.absent(),
+            Value<String> lineType = const Value.absent(),
+            Value<int> surahNumber = const Value.absent(),
+            Value<int?> ayahId = const Value.absent(),
+            Value<int?> numberInSurah = const Value.absent(),
+            Value<String> textUthmani = const Value.absent(),
+            Value<int> hasAyahEnd = const Value.absent(),
+          }) =>
+              MushafLineSegmentsCompanion(
+            id: id,
+            pageNumber: pageNumber,
+            lineNumber: lineNumber,
+            segmentOrder: segmentOrder,
+            lineType: lineType,
+            surahNumber: surahNumber,
+            ayahId: ayahId,
+            numberInSurah: numberInSurah,
+            textUthmani: textUthmani,
+            hasAyahEnd: hasAyahEnd,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int pageNumber,
+            required int lineNumber,
+            required int segmentOrder,
+            required String lineType,
+            required int surahNumber,
+            Value<int?> ayahId = const Value.absent(),
+            Value<int?> numberInSurah = const Value.absent(),
+            required String textUthmani,
+            required int hasAyahEnd,
+          }) =>
+              MushafLineSegmentsCompanion.insert(
+            id: id,
+            pageNumber: pageNumber,
+            lineNumber: lineNumber,
+            segmentOrder: segmentOrder,
+            lineType: lineType,
+            surahNumber: surahNumber,
+            ayahId: ayahId,
+            numberInSurah: numberInSurah,
+            textUthmani: textUthmani,
+            hasAyahEnd: hasAyahEnd,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$MushafLineSegmentsTableProcessedTableManager = ProcessedTableManager<
+    _$QuranDatabase,
+    $MushafLineSegmentsTable,
+    MushafLineSegmentRow,
+    $$MushafLineSegmentsTableFilterComposer,
+    $$MushafLineSegmentsTableOrderingComposer,
+    $$MushafLineSegmentsTableAnnotationComposer,
+    $$MushafLineSegmentsTableCreateCompanionBuilder,
+    $$MushafLineSegmentsTableUpdateCompanionBuilder,
+    (
+      MushafLineSegmentRow,
+      BaseReferences<_$QuranDatabase, $MushafLineSegmentsTable,
+          MushafLineSegmentRow>
+    ),
+    MushafLineSegmentRow,
+    PrefetchHooks Function()>;
 
 class $QuranDatabaseManager {
   final _$QuranDatabase _db;
@@ -2281,4 +3050,6 @@ class $QuranDatabaseManager {
       $$AyahsTableTableManager(_db, _db.ayahs);
   $$PortionsTableTableManager get portions =>
       $$PortionsTableTableManager(_db, _db.portions);
+  $$MushafLineSegmentsTableTableManager get mushafLineSegments =>
+      $$MushafLineSegmentsTableTableManager(_db, _db.mushafLineSegments);
 }

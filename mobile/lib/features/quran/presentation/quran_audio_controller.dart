@@ -250,8 +250,14 @@ class QuranAudioController extends Notifier<QuranAudioState> {
 
   Future<void> _playCurrentAyah() async {
     final ayah = state.currentAyah;
-    final surahNumber = state.surahNumber;
-    if (ayah == null || surahNumber == null) return;
+    final fallbackSurahNumber = state.surahNumber;
+    if (ayah == null || fallbackSurahNumber == null) return;
+
+    final colonIdx = ayah.verseKey.indexOf(':');
+    final surahNumber = colonIdx > 0
+        ? (int.tryParse(ayah.verseKey.substring(0, colonIdx)) ??
+            fallbackSurahNumber)
+        : fallbackSurahNumber;
 
     final ReciterOption reciter = ref.read(reciterControllerProvider);
     final cache = ref.read(audioCacheServiceProvider);

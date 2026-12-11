@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hifz_companion/core/storage/quran_database.dart';
+import 'package:hifz_companion/features/quran/presentation/mushaf_ornaments.dart';
 import 'package:hifz_companion/features/quran/presentation/quran_audio_controller.dart';
 import 'package:hifz_companion/features/quran/presentation/quran_reader_widget.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
@@ -82,12 +83,54 @@ void main() {
 
     expect(find.text('قُلْ هُوَ ٱللَّهُ أَحَدٌ'), findsOneWidget);
     expect(find.text('ٱللَّهُ ٱلصَّمَدُ'), findsOneWidget);
+    expect(find.byKey(const Key('decrease_font_btn')), findsNothing);
+    expect(find.byKey(const Key('increase_font_btn')), findsNothing);
   });
 
-  testWidgets('QuranReaderWidget renders continuous Hafs Mushaf layout in mushafMode',
+  testWidgets('QuranReaderWidget renders exact 15-line Medina Mushaf page with title art and no font controls',
       (tester) async {
+    final page604Segments = <MushafLineSegmentRow>[
+      const MushafLineSegmentRow(
+        id: 1,
+        pageNumber: 604,
+        lineNumber: 1,
+        segmentOrder: 0,
+        lineType: 'surah_header',
+        surahNumber: 112,
+        ayahId: null,
+        numberInSurah: null,
+        textUthmani: 'الإخلاص',
+        hasAyahEnd: 0,
+      ),
+      const MushafLineSegmentRow(
+        id: 2,
+        pageNumber: 604,
+        lineNumber: 2,
+        segmentOrder: 0,
+        lineType: 'basmalah',
+        surahNumber: 112,
+        ayahId: null,
+        numberInSurah: null,
+        textUthmani: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+        hasAyahEnd: 0,
+      ),
+      for (var line = 3; line <= 15; line++)
+        MushafLineSegmentRow(
+          id: line,
+          pageNumber: 604,
+          lineNumber: line,
+          segmentOrder: 0,
+          lineType: 'text',
+          surahNumber: 112,
+          ayahId: 1,
+          numberInSurah: 1,
+          textUthmani: 'قُلْ هُوَ ٱللَّهُ أَحَدٌ',
+          hasAyahEnd: line == 3 ? 1 : 0,
+        ),
+    ];
+
     await tester.pumpWidget(
-      const ProviderScope(
+      ProviderScope(
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -98,15 +141,96 @@ void main() {
               enableAudioControls: false,
               mushafMode: true,
               surahArabicName: 'الإخلاص',
+              mushafLineSegments: page604Segments,
+              surahNamesByNumber: const {112: 'الإخلاص'},
             ),
           ),
         ),
       ),
     );
 
-    expect(find.text('سُورَةُ الإخلاص'), findsOneWidget);
+    expect(find.byKey(const Key('decrease_font_btn')), findsNothing);
+    expect(find.byKey(const Key('increase_font_btn')), findsNothing);
+    expect(find.byType(MushafOpeningPageFrame), findsNothing);
+    expect(find.byType(MushafSurahBanner), findsOneWidget);
     expect(find.text('بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'), findsOneWidget);
     expect(find.text('٦٠٤'), findsOneWidget);
+    for (var line = 1; line <= 15; line++) {
+      expect(find.byKey(Key('mushaf_page_604_line_$line')), findsOneWidget);
+    }
+  });
+
+  testWidgets('QuranReaderWidget uses ornate opening frame on Al-Fatiha (page 1) and Baqarah (page 2)',
+      (tester) async {
+    final fatihaSegments = <MushafLineSegmentRow>[
+      const MushafLineSegmentRow(
+        id: 1,
+        pageNumber: 1,
+        lineNumber: 1,
+        segmentOrder: 0,
+        lineType: 'surah_header',
+        surahNumber: 1,
+        ayahId: null,
+        numberInSurah: null,
+        textUthmani: 'الفاتحة',
+        hasAyahEnd: 0,
+      ),
+      for (var line = 2; line <= 8; line++)
+        MushafLineSegmentRow(
+          id: line,
+          pageNumber: 1,
+          lineNumber: line,
+          segmentOrder: 0,
+          lineType: 'text',
+          surahNumber: 1,
+          ayahId: line,
+          numberInSurah: line - 1,
+          textUthmani: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ',
+          hasAyahEnd: 1,
+        ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: QuranReaderWidget(
+              surahNumber: 1,
+              ayahs: const [
+                QuranAyahRow(
+                  id: 2,
+                  surahId: 1,
+                  numberInSurah: 1,
+                  globalNumber: 1,
+                  verseKey: '1:1',
+                  textUthmani: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+                  juzNumber: 1,
+                  hizbNumber: 1,
+                  rubElHizbNumber: 1,
+                  pageNumber: 1,
+                  lineStart: 2,
+                  lineEnd: 2,
+                  sajda: 0,
+                ),
+              ],
+              enableAudioControls: false,
+              mushafMode: true,
+              surahArabicName: 'الفاتحة',
+              mushafLineSegments: fatihaSegments,
+              surahNamesByNumber: const {1: 'الفاتحة'},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(MushafOpeningPageFrame), findsOneWidget);
+    for (var line = 1; line <= 8; line++) {
+      expect(find.byKey(Key('mushaf_page_1_line_$line')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('mushaf_page_1_line_9')), findsNothing);
   });
 
   test('PlaybackRepeatEngine repeats each ayah N times and loops range when enabled', () {
