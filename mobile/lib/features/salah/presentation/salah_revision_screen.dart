@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/localization/l10n_helpers.dart';
 import '../../../core/storage/quran_database.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../journey/data/journey_repository.dart';
+import '../data/salah_notification_service.dart';
 import '../data/salah_repository.dart';
+import '../domain/salah_settings.dart';
+import 'salah_settings_controller.dart';
 
 class SalahRevisionScreen extends ConsumerStatefulWidget {
   const SalahRevisionScreen({super.key});
@@ -19,6 +23,7 @@ class SalahRevisionScreen extends ConsumerStatefulWidget {
 
 class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
   SalahOverview? _overview;
+  Map<int, QuranSurahRow> _surahsByNumber = {};
   bool _loading = true;
 
   @override
@@ -30,13 +35,22 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final data = await ref.read(salahRepositoryProvider).fetchOverview();
+      final results = await Future.wait([
+        ref.read(salahRepositoryProvider).fetchOverview(),
+        ref.read(quranDatabaseProvider).getAllSurahs(),
+      ]);
+      final data = results[0] as SalahOverview;
+      final surahs = results[1] as List<QuranSurahRow>;
       if (mounted) {
         setState(() {
           _overview = data;
+          _surahsByNumber = {for (final s in surahs) s.number: s};
           _loading = false;
         });
       }
+      await ref
+          .read(salahSettingsControllerProvider.notifier)
+          .rescheduleNotifications(overview: data);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -218,68 +232,24 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                             surahName: surah.nameTransliteration,
                             surahNameArabic: surah.nameArabic,
                           );
+                      // Automatically enable notification for this prayer when chosen.
+                      await ref
+                          .read(salahSettingsControllerProvider.notifier)
+                          .togglePrayerReminder(prayer, true);
                       await _load();
                     },
                     child: Text(l10n.salahSaveForPrayer(prayerLabel)),
                   ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          await _logAction(
-                            l10n,
-                            prayer: prayer,
-                            type: 'recited_in_salah',
-                            surahId: surah.id,
-                            startAyah: startAyah,
-                            endAyah: endAyah,
-                          );
-                        },
-                        child: Text(l10n.recitedInSalah),
-                      ),
-                      OutlinedButton(
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          await _logAction(
-                            l10n,
-                            prayer: prayer,
-                            type: 'recited_outside_salah',
-                            surahId: surah.id,
-                            startAyah: startAyah,
-                            endAyah: endAyah,
-                          );
-                        },
-                        child: Text(l10n.recitedOutsideSalah),
-                      ),
-                      OutlinedButton(
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          await _logAction(
-                            l10n,
-                            prayer: prayer,
-                            type: 'needs_practice',
-                            surahId: surah.id,
-                            startAyah: startAyah,
-                            endAyah: endAyah,
-                          );
-                        },
-                        child: Text(l10n.needsAdditionalPractice),
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          context.push(
-                            '/hifz/surah/${surah.number}?start=$startAyah&end=$endAyah',
-                          );
-                        },
-                        icon: const Icon(Icons.menu_book_outlined, size: 18),
-                        label: Text(l10n.salahReadSurah),
-                      ),
-                    ],
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      context.push(
+                        '/hifz/surah/${surah.number}?start=$startAyah&end=$endAyah',
+                      );
+                    },
+                    icon: const Icon(Icons.menu_book_outlined, size: 18),
+                    label: Text(l10n.salahReadSurah),
                   ),
                 ],
               ),
@@ -290,32 +260,21 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
     );
   }
 
-  Future<void> _logAction(
-    AppLocalizations l10n, {
-    required String prayer,
-    required String type,
-    required int surahId,
-    required int startAyah,
-    required int endAyah,
-  }) async {
-    await ref.read(salahRepositoryProvider).logVoluntary(
-          prayer: prayer,
-          type: type,
-          surahId: surahId,
-          startAyah: startAyah,
-          endAyah: endAyah,
-        );
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.salahSavedPrivately)),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final overview = _overview;
+    final salahSettings = ref.watch(salahSettingsControllerProvider);
+    final todayTimes = salahSettings.prayerTimesForDate(DateTime.now());
+    final timeFormat = DateFormat.jm();
+
+    final methodLabel = salahCalculationMethods
+        .firstWhere(
+          (m) => m.key == salahSettings.calculationMethod,
+          orElse: () => salahCalculationMethods.first,
+        )
+        .label;
+
     final prayers = [
       ('fajr', l10n.prayerFajr),
       ('dhuhr', l10n.prayerDhuhr),
@@ -338,21 +297,47 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppColors.warmSand),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        color: AppColors.deepForest,
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.notifications_active_outlined,
+                            color: AppColors.deepForest,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Enable the prayers you want reminders for. You will receive a gentle notification at each selected prayer time reminding you which surah to revise.',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: AppColors.deepForest),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          l10n.salahDefaultNote,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(color: AppColors.deepForest),
-                        ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${salahSettings.locationName} · $methodLabel',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: AppColors.deepForest,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => context.go('/profile'),
+                            child: const Text('Settings'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -361,19 +346,48 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                 ...prayers.map((entry) {
                   final key = entry.$1;
                   final label = entry.$2;
+                  final isEnabled = salahSettings.enabledPrayers.contains(key);
+                  final prayerTime = todayTimes[key];
+                  final timeStr =
+                      prayerTime != null ? timeFormat.format(prayerTime) : '';
                   final planned = overview.plannedByPrayer[key];
                   final suggestion = overview.suggestions[key];
 
-                  final surahId =
-                      planned?.surahId ?? suggestion?.surahId ?? 112;
+                  final surahId = planned?.surahId ?? suggestion?.surahId;
                   final startAyah =
                       planned?.startAyah ?? suggestion?.startAyah ?? 1;
-                  final endAyah = planned?.endAyah ?? suggestion?.endAyah ?? 4;
-                  final title = planned != null
-                      ? '${localizedSurahName(context, nameTransliteration: planned.surahName, nameArabic: planned.surahNameArabic, surahNumber: planned.surahId)} (${planned.startAyah}–${planned.endAyah})'
+                  final endAyah = planned?.endAyah ?? suggestion?.endAyah ?? 1;
+                  final surahRow =
+                      surahId != null ? _surahsByNumber[surahId] : null;
+                  final surahDisplayName = planned != null
+                      ? localizedSurahName(
+                          context,
+                          nameTransliteration: planned.surahName,
+                          nameArabic: planned.surahNameArabic,
+                          surahNumber: planned.surahId,
+                        )
                       : suggestion != null
-                          ? '${localizedSurahName(context, nameTransliteration: suggestion.surahName, nameArabic: suggestion.surahNameArabic, surahNumber: suggestion.surahId)} (${suggestion.startAyah}–${suggestion.endAyah})'
-                          : l10n.salahChoosePrompt;
+                          ? localizedSurahName(
+                              context,
+                              nameTransliteration: suggestion.surahName,
+                              nameArabic: suggestion.surahNameArabic,
+                              surahNumber: suggestion.surahId,
+                            )
+                          : null;
+
+                  final title = surahDisplayName != null
+                      ? '$surahDisplayName ($startAyah–$endAyah)'
+                      : l10n.salahChoosePrompt;
+
+                  final previewMsg = surahDisplayName != null
+                      ? buildSalahReminderMessage(
+                          prayerLabel: label,
+                          surahName: surahDisplayName,
+                          startAyah: startAyah,
+                          endAyah: endAyah,
+                          totalSurahAyahs: surahRow?.ayahCount,
+                        )
+                      : null;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 14),
@@ -384,11 +398,31 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  label,
-                                  style: Theme.of(context).textTheme.titleLarge,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        label,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge,
+                                      ),
+                                      if (timeStr.isNotEmpty)
+                                        Text(
+                                          timeStr,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: AppColors.deepForest,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                                 TextButton(
                                   onPressed: () =>
@@ -399,20 +433,37 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                                         : l10n.chooseAction,
                                   ),
                                 ),
+                                Switch(
+                                  key: Key('salah_switch_$key'),
+                                  value: isEnabled,
+                                  onChanged: (v) async {
+                                    if (v) {
+                                      await ref
+                                          .read(salahNotificationServiceProvider)
+                                          .requestPermissionNow();
+                                    }
+                                    await ref
+                                        .read(salahSettingsControllerProvider
+                                            .notifier)
+                                        .togglePrayerReminder(key, v);
+                                  },
+                                ),
                               ],
                             ),
+                            const SizedBox(height: 6),
                             InkWell(
-                              onTap: (planned != null || suggestion != null)
+                              onTap: (surahId != null)
                                   ? () async {
-                                      final surahRow = await ref
-                                          .read(quranDatabaseProvider)
-                                          .getSurahByNumber(surahId);
-                                      if (surahRow != null && mounted) {
+                                      final row = surahRow ??
+                                          await ref
+                                              .read(quranDatabaseProvider)
+                                              .getSurahByNumber(surahId);
+                                      if (row != null && mounted) {
                                         await _showSurahOptionsSheet(
                                           l10n: l10n,
                                           prayer: key,
                                           prayerLabel: label,
-                                          surah: surahRow,
+                                          surah: row,
                                           initialStart: startAyah,
                                           initialEnd: endAyah,
                                         );
@@ -424,56 +475,37 @@ class _SalahRevisionScreenState extends ConsumerState<SalahRevisionScreen> {
                                 style: Theme.of(context).textTheme.bodyLarge,
                               ),
                             ),
-                            if (planned == null && suggestion != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                localizeSalahSuggestionLabel(
-                                  l10n,
-                                  suggestion.suggestionLabel,
+                            if (isEnabled && previewMsg != null) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
                                 ),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                            if (planned != null || suggestion != null) ...[
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  OutlinedButton(
-                                    onPressed: () => _logAction(
-                                      l10n,
-                                      prayer: key,
-                                      type: 'recited_in_salah',
-                                      surahId: surahId,
-                                      startAyah: startAyah,
-                                      endAyah: endAyah,
+                                decoration: BoxDecoration(
+                                  color: AppColors.offWhite,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.notifications_none_rounded,
+                                      size: 16,
+                                      color: AppColors.deepForest,
                                     ),
-                                    child: Text(l10n.recitedInSalah),
-                                  ),
-                                  OutlinedButton(
-                                    onPressed: () => _logAction(
-                                      l10n,
-                                      prayer: key,
-                                      type: 'recited_outside_salah',
-                                      surahId: surahId,
-                                      startAyah: startAyah,
-                                      endAyah: endAyah,
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        previewMsg,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(color: AppColors.ink),
+                                      ),
                                     ),
-                                    child: Text(l10n.recitedOutsideSalah),
-                                  ),
-                                  OutlinedButton(
-                                    onPressed: () => _logAction(
-                                      l10n,
-                                      prayer: key,
-                                      type: 'needs_practice',
-                                      surahId: surahId,
-                                      startAyah: startAyah,
-                                      endAyah: endAyah,
-                                    ),
-                                    child: Text(l10n.needsAdditionalPractice),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ],
                           ],

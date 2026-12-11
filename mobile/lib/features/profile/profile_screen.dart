@@ -9,6 +9,9 @@ import '../community/data/community_repository.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
 import '../quran/domain/reciter.dart';
 import '../quran/presentation/reciter_controller.dart';
+import '../salah/data/salah_notification_service.dart';
+import '../salah/domain/salah_settings.dart';
+import '../salah/presentation/salah_settings_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -19,6 +22,7 @@ class ProfileScreen extends ConsumerWidget {
     final user = ref.watch(authControllerProvider).valueOrNull;
     final plan = ref.watch(hifzPlanControllerProvider).valueOrNull;
     final reciter = ref.watch(reciterControllerProvider);
+    final salahSettings = ref.watch(salahSettingsControllerProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.profileTitle)),
@@ -189,6 +193,107 @@ class ProfileScreen extends ConsumerWidget {
                   .read(authControllerProvider.notifier)
                   .updatePreferredLanguage(code);
             },
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Salah Prayer Times',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<String>(
+                    key: const Key('salah_location_dropdown'),
+                    isExpanded: true,
+                    initialValue: defaultSalahLocations
+                            .any((l) => l.key == salahSettings.locationKey)
+                        ? salahSettings.locationKey
+                        : 'addis_ababa',
+                    decoration: const InputDecoration(
+                      labelText: 'Location',
+                    ),
+                    items: defaultSalahLocations
+                        .map(
+                          (loc) => DropdownMenuItem<String>(
+                            value: loc.key,
+                            child: Text(
+                              loc.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (key) {
+                      if (key == null) return;
+                      final loc = defaultSalahLocations.firstWhere(
+                        (l) => l.key == key,
+                      );
+                      ref
+                          .read(salahSettingsControllerProvider.notifier)
+                          .setLocation(loc);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    key: const Key('salah_method_dropdown'),
+                    isExpanded: true,
+                    initialValue: salahCalculationMethods
+                            .any((m) => m.key == salahSettings.calculationMethod)
+                        ? salahSettings.calculationMethod
+                        : 'muslim_world_league',
+                    decoration: const InputDecoration(
+                      labelText: 'Calculation Method',
+                    ),
+                    items: salahCalculationMethods
+                        .map(
+                          (m) => DropdownMenuItem<String>(
+                            value: m.key,
+                            child: Text(
+                              m.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (key) {
+                      if (key != null) {
+                        ref
+                            .read(salahSettingsControllerProvider.notifier)
+                            .setCalculationMethod(key);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        final granted = await ref
+                            .read(salahNotificationServiceProvider)
+                            .requestPermissionNow();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                granted
+                                    ? 'Notification permission enabled.'
+                                    : 'Please enable notifications in system settings.',
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.notifications_outlined, size: 18),
+                      label: const Text('Notification Permission'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 24),
           Text(

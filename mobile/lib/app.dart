@@ -6,12 +6,32 @@ import 'package:hifz_companion/l10n/app_localizations.dart';
 import 'core/localization/locale_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/salah/data/salah_notification_service.dart';
+import 'features/salah/presentation/salah_settings_controller.dart';
 
-class HifzCompanionApp extends ConsumerWidget {
+class HifzCompanionApp extends ConsumerStatefulWidget {
   const HifzCompanionApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HifzCompanionApp> createState() => _HifzCompanionAppState();
+}
+
+class _HifzCompanionAppState extends ConsumerState<HifzCompanionApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ref
+          .read(salahNotificationServiceProvider)
+          .requestPermissionOnFirstLaunch();
+      await ref
+          .read(salahSettingsControllerProvider.notifier)
+          .rescheduleNotifications();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final locale = ref.watch(localeControllerProvider);
     final router = ref.watch(routerProvider);
 
