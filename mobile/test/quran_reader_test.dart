@@ -233,6 +233,163 @@ void main() {
     expect(find.byKey(const Key('mushaf_page_1_line_9')), findsNothing);
   });
 
+  testWidgets('Swiping sideways on final page of Al-Fatiha opens Al-Baqarah (page 2)',
+      (tester) async {
+    int? reportedPage;
+    int? reportedSurah;
+
+    const page1Bundle = MushafPageBundle(
+      pageNumber: 1,
+      ayahs: [
+        QuranAyahRow(
+          id: 1,
+          surahId: 1,
+          numberInSurah: 1,
+          globalNumber: 1,
+          verseKey: '1:1',
+          textUthmani: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+          juzNumber: 1,
+          hizbNumber: 1,
+          rubElHizbNumber: 1,
+          pageNumber: 1,
+          lineStart: 2,
+          lineEnd: 2,
+          sajda: 0,
+        ),
+      ],
+      segments: [
+        MushafLineSegmentRow(
+          id: 1,
+          pageNumber: 1,
+          lineNumber: 1,
+          segmentOrder: 0,
+          lineType: 'surah_header',
+          surahNumber: 1,
+          ayahId: null,
+          numberInSurah: null,
+          textUthmani: 'الفاتحة',
+          hasAyahEnd: 0,
+        ),
+        MushafLineSegmentRow(
+          id: 2,
+          pageNumber: 1,
+          lineNumber: 2,
+          segmentOrder: 0,
+          lineType: 'text',
+          surahNumber: 1,
+          ayahId: 1,
+          numberInSurah: 1,
+          textUthmani: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+          hasAyahEnd: 1,
+        ),
+      ],
+    );
+
+    const page2Bundle = MushafPageBundle(
+      pageNumber: 2,
+      ayahs: [
+        QuranAyahRow(
+          id: 8,
+          surahId: 2,
+          numberInSurah: 1,
+          globalNumber: 8,
+          verseKey: '2:1',
+          textUthmani: 'الٓمٓ',
+          juzNumber: 1,
+          hizbNumber: 1,
+          rubElHizbNumber: 1,
+          pageNumber: 2,
+          lineStart: 3,
+          lineEnd: 3,
+          sajda: 0,
+        ),
+      ],
+      segments: [
+        MushafLineSegmentRow(
+          id: 10,
+          pageNumber: 2,
+          lineNumber: 1,
+          segmentOrder: 0,
+          lineType: 'surah_header',
+          surahNumber: 2,
+          ayahId: null,
+          numberInSurah: null,
+          textUthmani: 'البقرة',
+          hasAyahEnd: 0,
+        ),
+        MushafLineSegmentRow(
+          id: 11,
+          pageNumber: 2,
+          lineNumber: 2,
+          segmentOrder: 0,
+          lineType: 'basmalah',
+          surahNumber: 2,
+          ayahId: null,
+          numberInSurah: null,
+          textUthmani: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+          hasAyahEnd: 0,
+        ),
+        MushafLineSegmentRow(
+          id: 12,
+          pageNumber: 2,
+          lineNumber: 3,
+          segmentOrder: 0,
+          lineType: 'text',
+          surahNumber: 2,
+          ayahId: 8,
+          numberInSurah: 1,
+          textUthmani: 'الٓمٓ',
+          hasAyahEnd: 1,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: QuranReaderWidget(
+              surahNumber: 1,
+              ayahs: page1Bundle.ayahs,
+              enableAudioControls: false,
+              mushafMode: true,
+              surahArabicName: 'الفاتحة',
+              mushafLineSegments: page1Bundle.segments,
+              surahNamesByNumber: const {1: 'الفاتحة', 2: 'البقرة'},
+              initialPageNumber: 1,
+              totalMushafPages: 2,
+              mushafPageLoader: (page) async =>
+                  page == 1 ? page1Bundle : page2Bundle,
+              onMushafPageChanged: (page, surah) {
+                reportedPage = page;
+                reportedSurah = surah;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mushaf_page_1')), findsOneWidget);
+    expect(find.byKey(const Key('mushaf_page_2')), findsNothing);
+
+    // Swipe sideways (left-to-right in RTL Mushaf) to turn to the next page (Page 2 / Al-Baqarah).
+    await tester.fling(
+      find.byKey(const Key('mushaf_page_view')),
+      const Offset(400, 0),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mushaf_page_2')), findsOneWidget);
+    expect(find.byKey(const Key('mushaf_page_1')), findsNothing);
+    expect(reportedPage, 2);
+    expect(reportedSurah, 2);
+  });
+
   test('PlaybackRepeatEngine repeats each ayah N times and loops range when enabled', () {
     // Repeat 1st ayah (index 0) up to 3x
     final r1 = PlaybackRepeatEngine.nextStep(

@@ -9,6 +9,19 @@ import '../../../core/theme/app_theme.dart';
 import 'mushaf_ornaments.dart';
 import 'quran_audio_controller.dart';
 
+/// Bundle of Medina Mushaf data for a single page (1..604).
+class MushafPageBundle {
+  const MushafPageBundle({
+    required this.pageNumber,
+    required this.ayahs,
+    required this.segments,
+  });
+
+  final int pageNumber;
+  final List<QuranAyahRow> ayahs;
+  final List<MushafLineSegmentRow> segments;
+}
+
 /// Reusable Quran reader widget used by both standalone Surah reading
 /// (exact 15-line Medina Mushaf pages) and daily commitment / revision sessions.
 class QuranReaderWidget extends ConsumerStatefulWidget {
@@ -21,6 +34,10 @@ class QuranReaderWidget extends ConsumerStatefulWidget {
     this.surahArabicName,
     this.mushafLineSegments = const [],
     this.surahNamesByNumber = const {},
+    this.initialPageNumber,
+    this.totalMushafPages,
+    this.mushafPageLoader,
+    this.onMushafPageChanged,
   });
 
   final int surahNumber;
@@ -31,22 +48,45 @@ class QuranReaderWidget extends ConsumerStatefulWidget {
   final List<MushafLineSegmentRow> mushafLineSegments;
   final Map<int, String> surahNamesByNumber;
 
+  /// Starting Medina Mushaf page (1..604) when using [mushafPageLoader].
+  final int? initialPageNumber;
+
+  /// Total Medina Mushaf pages (defaults to 604 when [mushafPageLoader] is set).
+  final int? totalMushafPages;
+
+  /// Lazy loader for any Medina Mushaf page (1..604) to support seamless
+  /// horizontal swiping across surahs.
+  final Future<MushafPageBundle> Function(int pageNumber)? mushafPageLoader;
+
+  /// Called when the visible Medina Mushaf page changes.
+  final void Function(int pageNumber, int primarySurahNumber)?
+      onMushafPageChanged;
+
   @override
   ConsumerState<QuranReaderWidget> createState() => _QuranReaderWidgetState();
 }
 
 class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
   static const double _fixedAyahFontSize = 24.0;
-  static const double _mushafBaseFontSize = 21.5;
-  static const double _mushafLineHeight = 40.0;
-  static const double _openingLineHeight = 44.0;
+  static const double _mushafBaseFontSize = 22.0;
 
   bool _hideAllText = false;
   final Set<int> _revealedAyahIds = {};
   final List<TapGestureRecognizer> _mushafRecognizers = [];
 
+  PageController? _pageController;
+  final Map<int, MushafPageBundle> _loadedPages = {};
+  final Set<int> _loadingPages = {};
+  int _currentMushafPage = 1;
+
+  bool get _isDynamicMushaf =>
+      widget.mushafMode && widget.mushafPageLoader != null;
+
+  int get _totalPages => widget.totalMushafPages ?? 604;
+
   @override
   void dispose() {
+    _pageController?.dispose();
     for (final r in _mushafRecognizers) {
       r.dispose();
     }
@@ -63,7 +103,31 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
   @override
   void initState() {
     super.initState();
-    if (widget.enableAudioControls) {
+    if (_isDynamicMushaf) {
+      _currentMushafPage = (widget.initialPageNumber ?? 1).clamp(1, _totalPages);
+      _pageController = PageController(initialPage: _currentMushafPage - 1);
+      if (widget.mushafLineSegments.isNotEmpty) {
+        _loadedPages[_currentMushafPage] = MushafPageBundle(
+          pageNumber: _currentMushafPage,
+          ayahs: widget.ayahs,
+          segments: widget.mushafLineSegments,
+        );
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _ensurePageLoaded(_currentMushafPage, syncAudio: true);
+        _prefetchAdjacent(_currentMushafPage);
+      });
+    } else if (widget.mushafMode) {
+      _pageController = PageController();
+      if (widget.enableAudioControls) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ref.read(quranAudioControllerProvider.notifier).loadRange(
+                surahNumber: widget.surahNumber,
+                ayahs: widget.ayahs,
+              );
+        });
+      }
+    } else if (widget.enableAudioControls) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref.read(quranAudioControllerProvider.notifier).loadRange(
               surahNumber: widget.surahNumber,
@@ -73,10 +137,67 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
     }
   }
 
+  Future<void> _ensurePageLoaded(
+    int pageNumber, {
+    bool syncAudio = false,
+  }) async {
+    final loader = widget.mushafPageLoader;
+    if (loader == null || pageNumber < 1 || pageNumber > _totalPages) return;
+
+    MushafPageBundle? bundle = _loadedPages[pageNumber];
+    if (bundle == null) {
+      if (_loadingPages.contains(pageNumber)) return;
+      _loadingPages.add(pageNumber);
+      try {
+        bundle = await loader(pageNumber);
+        if (!mounted) return;
+        setState(() {
+          _loadedPages[pageNumber] = bundle!;
+        });
+      } finally {
+        _loadingPages.remove(pageNumber);
+      }
+    }
+
+    if (!mounted) return;
+    if (pageNumber == _currentMushafPage) {
+      final primarySurah = bundle.segments.isNotEmpty
+          ? bundle.segments.first.surahNumber
+          : widget.surahNumber;
+      widget.onMushafPageChanged?.call(pageNumber, primarySurah);
+      if (syncAudio && widget.enableAudioControls && bundle.ayahs.isNotEmpty) {
+        ref.read(quranAudioControllerProvider.notifier).loadRange(
+              surahNumber: primarySurah,
+              ayahs: bundle.ayahs,
+            );
+      }
+    }
+  }
+
+  void _prefetchAdjacent(int pageNumber) {
+    if (pageNumber + 1 <= _totalPages) {
+      _ensurePageLoaded(pageNumber + 1);
+    }
+    if (pageNumber - 1 >= 1) {
+      _ensurePageLoaded(pageNumber - 1);
+    }
+  }
+
+  void _onDynamicPageChanged(int pageIndex) {
+    final pageNumber = pageIndex + 1;
+    if (_currentMushafPage == pageNumber) return;
+    setState(() {
+      _currentMushafPage = pageNumber;
+    });
+    _ensurePageLoaded(pageNumber, syncAudio: true);
+    _prefetchAdjacent(pageNumber);
+  }
+
   @override
   void didUpdateWidget(covariant QuranReaderWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.enableAudioControls &&
+    if (!_isDynamicMushaf &&
+        widget.enableAudioControls &&
         (oldWidget.surahNumber != widget.surahNumber ||
             oldWidget.ayahs.length != widget.ayahs.length)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -213,6 +334,52 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
   ) {
     _clearRecognizers();
 
+    if (_isDynamicMushaf) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: PageView.builder(
+          key: const Key('mushaf_page_view'),
+          controller: _pageController,
+          itemCount: _totalPages,
+          onPageChanged: _onDynamicPageChanged,
+          itemBuilder: (context, pageIdx) {
+            final pageNumber = pageIdx + 1;
+            final bundle = _loadedPages[pageNumber];
+            if (bundle == null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _ensurePageLoaded(pageNumber);
+              });
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final ayahIndexById = <int, int>{};
+            for (var i = 0; i < bundle.ayahs.length; i++) {
+              ayahIndexById[bundle.ayahs[i].id] = i;
+            }
+            final juzNumber =
+                bundle.ayahs.isNotEmpty ? bundle.ayahs.first.juzNumber : 1;
+
+            final linesMap = <int, List<MushafLineSegmentRow>>{};
+            for (final seg in bundle.segments) {
+              linesMap.putIfAbsent(seg.lineNumber, () => []).add(seg);
+            }
+
+            if (linesMap.isEmpty) {
+              return const SizedBox.shrink();
+            }
+
+            return _buildMedinaMushafPage(
+              pageNumber: pageNumber,
+              juzNumber: juzNumber,
+              linesMap: linesMap,
+              ayahIndexById: ayahIndexById,
+              audioState: audioState,
+            );
+          },
+        ),
+      );
+    }
+
     final segments = widget.mushafLineSegments.isNotEmpty
         ? widget.mushafLineSegments
         : _fallbackSegmentsFromAyahs();
@@ -237,40 +404,27 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
 
     final pageNumbers = pageLines.keys.toList()..sort();
 
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      itemCount: pageNumbers.length,
-      separatorBuilder: (_, __) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            const Expanded(child: Divider(color: Color(0xFFD8CEB8))),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Icon(
-                Icons.auto_awesome,
-                size: 14,
-                color: const Color(0xFF5D7B50).withValues(alpha: 0.7),
-              ),
-            ),
-            const Expanded(child: Divider(color: Color(0xFFD8CEB8))),
-          ],
-        ),
-      ),
-      itemBuilder: (context, pageIdx) {
-        final pageNumber = pageNumbers[pageIdx];
-        final linesMap = pageLines[pageNumber]!;
-        final juzNumber = juzByPage[pageNumber] ??
-            (widget.ayahs.isNotEmpty ? widget.ayahs.first.juzNumber : 1);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: PageView.builder(
+        key: const Key('mushaf_page_view'),
+        controller: _pageController,
+        itemCount: pageNumbers.length,
+        itemBuilder: (context, pageIdx) {
+          final pageNumber = pageNumbers[pageIdx];
+          final linesMap = pageLines[pageNumber]!;
+          final juzNumber = juzByPage[pageNumber] ??
+              (widget.ayahs.isNotEmpty ? widget.ayahs.first.juzNumber : 1);
 
-        return _buildMedinaMushafPage(
-          pageNumber: pageNumber,
-          juzNumber: juzNumber,
-          linesMap: linesMap,
-          ayahIndexById: ayahIndexById,
-          audioState: audioState,
-        );
-      },
+          return _buildMedinaMushafPage(
+            pageNumber: pageNumber,
+            juzNumber: juzNumber,
+            linesMap: linesMap,
+            ayahIndexById: ayahIndexById,
+            audioState: audioState,
+          );
+        },
+      ),
     );
   }
 
@@ -294,76 +448,108 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
       fontWeight: FontWeight.w600,
     );
 
-    final lineHeight = isOpeningPage ? _openingLineHeight : _mushafLineHeight;
-    final lineWidgets = <Widget>[];
-    for (final lineNum in sortedLineNumbers) {
-      final lineSegments = linesMap[lineNum]!;
-      lineWidgets.add(
-        KeyedSubtree(
-          key: Key('mushaf_page_${pageNumber}_line_$lineNum'),
-          child: _buildMushafLine(
-            lineSegments: lineSegments,
-            lineHeight: lineHeight,
-            ayahIndexById: ayahIndexById,
-            audioState: audioState,
-          ),
-        ),
-      );
-    }
-
-    final pageBody = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: lineWidgets,
-    );
-
     return KeyedSubtree(
       key: Key('mushaf_page_$pageNumber'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Classic Madani Mushaf page top bar: Surah | Page | Juz
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
-            child: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    headerSurahName != null
-                        ? 'سُورَةُ $headerSurahName'
-                        : toArabicIndicDigits(headerSurahNumber),
-                    style: headerStyle,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const headerBarHeight = 26.0;
+            const frameVerticalChrome = 18.0;
+            final availableForLines =
+                (constraints.maxHeight - headerBarHeight - frameVerticalChrome)
+                    .clamp(240.0, 900.0);
+
+            final lineCount = sortedLineNumbers.length.clamp(1, 15);
+            final lineHeight = isOpeningPage
+                ? ((availableForLines - 40) / lineCount).clamp(32.0, 52.0)
+                : (availableForLines / 15).clamp(24.0, 52.0);
+
+            final lineWidgets = <Widget>[];
+            for (final lineNum in sortedLineNumbers) {
+              final lineSegments = linesMap[lineNum]!;
+              lineWidgets.add(
+                KeyedSubtree(
+                  key: Key('mushaf_page_${pageNumber}_line_$lineNum'),
+                  child: _buildMushafLine(
+                    lineSegments: lineSegments,
+                    lineHeight: lineHeight,
+                    ayahIndexById: ayahIndexById,
+                    audioState: audioState,
                   ),
-                  Text(
-                    toArabicIndicDigits(pageNumber),
-                    style: headerStyle,
-                  ),
-                  Text(
-                    'الجزء ${toArabicIndicDigits(juzNumber)}',
-                    style: headerStyle,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (isOpeningPage)
-            MushafOpeningPageFrame(child: pageBody)
-          else
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFAF5EA),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: const Color(0xFFD8CEB8),
-                  width: 1.0,
                 ),
-              ),
-              child: pageBody,
-            ),
-        ],
+              );
+            }
+
+            final pageBody = Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: lineWidgets,
+            );
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Classic Madani Mushaf page top bar: Surah | Page | Juz
+                SizedBox(
+                  height: headerBarHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            headerSurahName != null
+                                ? 'سُورَةُ $headerSurahName'
+                                : toArabicIndicDigits(headerSurahNumber),
+                            style: headerStyle,
+                          ),
+                          Text(
+                            toArabicIndicDigits(pageNumber),
+                            style: headerStyle,
+                          ),
+                          Text(
+                            'الجزء ${toArabicIndicDigits(juzNumber)}',
+                            style: headerStyle,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: isOpeningPage
+                      ? Center(
+                          child: MushafOpeningPageFrame(child: pageBody),
+                        )
+                      : Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFAF5EA),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFD8CEB8),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final w in lineWidgets) Expanded(child: w),
+                            ],
+                          ),
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
