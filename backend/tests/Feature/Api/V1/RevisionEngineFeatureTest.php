@@ -104,7 +104,33 @@ it('automatically recommends upcoming revision fitting half of daily commitment 
         ->assertJsonCount(1, 'due_today')
         ->assertJsonPath('due_today.0.surah_id', $ikhlas->id)
         ->assertJsonPath('summary.hifz_minutes_budget', 10)
-        ->assertJsonPath('summary.revision_minutes_budget', 10);
+        ->assertJsonPath('summary.revision_minutes_budget', 10)
+        ->assertJsonPath('summary.finished_today', false);
+
+    // Completing today's recommended revision marks today as finished and does NOT pull more surahs in.
+    $falaq = Surah::where('number', 113)->firstOrFail();
+    RevisionSchedule::create([
+        'user_id' => $user->id,
+        'surah_id' => $falaq->id,
+        'start_ayah' => 1,
+        'end_ayah' => 5,
+        'category' => 'recent_revision',
+        'due_date' => now()->addDays(3)->toDateString(),
+        'interval_days' => 3,
+        'completion_status' => 'pending',
+    ]);
+
+    $firstScheduleId = $response->json('due_today.0.id');
+    $this->postJson("/api/v1/revisions/{$firstScheduleId}/complete", [
+        'quality' => 'strong',
+        'client_log_id' => 'rev-finish-today-1',
+    ])->assertOk();
+
+    $after = $this->getJson('/api/v1/revisions/dashboard');
+    $after->assertOk()
+        ->assertJsonCount(0, 'due_today')
+        ->assertJsonPath('summary.finished_today', true)
+        ->assertJsonPath('summary.completed_today_count', 1);
 });
 
 it('records a revision log and schedules next due date on completion', function () {

@@ -61,6 +61,7 @@ class RevisionController extends Controller
                 'hifz_minutes_budget' => $queue['hifz_minutes_budget'],
                 'revision_minutes_budget' => $queue['revision_minutes_budget'],
                 'recommended_minutes' => $queue['recommended_minutes'],
+                'finished_today' => $queue['finished_today'],
             ],
         ]);
     }

@@ -195,12 +195,51 @@ class _RevisionDashboardScreenState
         const SizedBox(height: 10),
         if (data.dueToday.isEmpty)
           Card(
+            color: (data.finishedToday || data.completedTodayCount > 0)
+                ? AppColors.warmSandLight
+                : null,
             child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                l10n.dueTodayEmpty,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
+              padding: const EdgeInsets.all(18),
+              child: (data.finishedToday || data.completedTodayCount > 0)
+                  ? Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.deepForest,
+                          size: 28,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'You are finished for today',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
+                                      color: AppColors.deepForest,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                l10n.dueTodayEmpty,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: AppColors.ink),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      l10n.dueTodayEmpty,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
             ),
           )
         else

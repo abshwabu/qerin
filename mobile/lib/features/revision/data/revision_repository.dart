@@ -19,6 +19,7 @@ class RevisionDashboardData {
     required this.hifzMinutesBudget,
     required this.revisionMinutesBudget,
     required this.recommendedMinutes,
+    this.finishedToday = false,
   });
 
   final List<RevisionItem> dueToday;
@@ -32,6 +33,7 @@ class RevisionDashboardData {
   final int hifzMinutesBudget;
   final int revisionMinutesBudget;
   final int recommendedMinutes;
+  final bool finishedToday;
 }
 
 class RevisionRepository {
@@ -96,12 +98,17 @@ class RevisionRepository {
       final recommendedMins = (summary['recommended_minutes'] as num?)?.toInt() ??
           dueToday.fold<int>(0, (sum, i) => sum + i.estimatedMinutes);
 
+      final completedTodayCount =
+          (summary['completed_today_count'] as num).toInt();
+      final finishedToday = (summary['finished_today'] as bool?) ??
+          (dueToday.isEmpty && completedTodayCount > 0);
+
       return RevisionDashboardData(
         dueToday: dueToday,
         weakPortions: weak,
         recentlyMemorized: recent,
         longTerm: longTerm,
-        completedTodayCount: (summary['completed_today_count'] as num).toInt(),
+        completedTodayCount: completedTodayCount,
         dailyCap: (summary['daily_cap'] as num).toInt(),
         backlogSpreadDays: (summary['backlog_spread_days'] as num).toInt(),
         dailyMinutes: (summary['daily_minutes'] as num?)?.toInt() ??
@@ -113,6 +120,7 @@ class RevisionRepository {
             (summary['revision_minutes_budget'] as num?)?.toInt() ??
                 fallbackSplit.revisionMinutes,
         recommendedMinutes: recommendedMins,
+        finishedToday: finishedToday,
       );
     } on DioException {
       return _buildOfflineDashboard(
@@ -150,16 +158,28 @@ class RevisionRepository {
         .toList();
 
     final split = RevisionEngineLogic.timeSplit(dailyMinutes);
+    final startOfToday = DateTime(today.year, today.month, today.day);
+    final logs = await _appDb.select(_appDb.localRevisionLogs).get();
+    final completedTodayCount =
+        logs.where((l) => !l.reviewedAt.isBefore(startOfToday)).length;
+
     final dueAll = items
         .where((i) => !i.dueDate.isAfter(today))
         .toList();
-    final dueToday = RevisionEngineLogic.selectForBudget(
-      dueItems: dueAll,
-      allItems: items,
-      revisionMinutesBudget: split.revisionMinutes,
-      cap: cap,
-      today: today,
-    );
+
+    final remainingCap = (cap - completedTodayCount).clamp(0, cap);
+    final finishedToday =
+        completedTodayCount > 0 && (remainingCap == 0 || dueAll.isEmpty);
+
+    final dueToday = finishedToday
+        ? const <RevisionItem>[]
+        : RevisionEngineLogic.selectForBudget(
+            dueItems: dueAll,
+            allItems: completedTodayCount > 0 ? const [] : items,
+            revisionMinutesBudget: split.revisionMinutes,
+            cap: remainingCap,
+            today: today,
+          );
 
     final weak = items
         .where(
@@ -179,9 +199,11 @@ class RevisionRepository {
         items.where((i) => i.category == 'long_term_revision').toList();
 
     final overflow = (dueAll.length - dueToday.length).clamp(0, dueAll.length);
-    final spreadDays = overflow > 0
-        ? (overflow / (dueToday.isEmpty ? 1 : dueToday.length)).ceil()
-        : 0;
+    final spreadDays = finishedToday
+        ? 0
+        : (overflow > 0
+            ? (overflow / (dueToday.isEmpty ? 1 : dueToday.length)).ceil()
+            : 0);
     final recommendedMins =
         dueToday.fold<int>(0, (sum, i) => sum + i.estimatedMinutes);
 
@@ -190,13 +212,14 @@ class RevisionRepository {
       weakPortions: weak,
       recentlyMemorized: recent,
       longTerm: longTerm,
-      completedTodayCount: 0,
+      completedTodayCount: completedTodayCount,
       dailyCap: cap,
       backlogSpreadDays: spreadDays,
       dailyMinutes: split.dailyMinutes,
       hifzMinutesBudget: split.hifzMinutes,
       revisionMinutesBudget: split.revisionMinutes,
       recommendedMinutes: recommendedMins,
+      finishedToday: finishedToday,
     );
   }
 

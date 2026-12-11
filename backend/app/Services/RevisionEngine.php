@@ -263,6 +263,25 @@ class RevisionEngine
         $split = $this->timeSplitForUser($user);
         $revisionBudget = $split['revision_minutes'];
 
+        $todayLogs = RevisionLog::query()
+            ->where('user_id', $user->id)
+            ->whereDate('reviewed_at', $today->toDateString())
+            ->get(['surah_id', 'start_ayah', 'end_ayah']);
+
+        $completedTodayCount = $todayLogs->count();
+        $completedMinutesToday = 0;
+        foreach ($todayLogs as $log) {
+            $tmp = new RevisionSchedule([
+                'surah_id' => $log->surah_id,
+                'start_ayah' => $log->start_ayah,
+                'end_ayah' => $log->end_ayah,
+            ]);
+            $completedMinutesToday += $this->estimateScheduleEffort($tmp)['estimated_minutes'];
+        }
+
+        $remainingCap = max(0, $cap - $completedTodayCount);
+        $remainingBudget = max(0, $revisionBudget - $completedMinutesToday);
+
         $dueItems = RevisionSchedule::query()
             ->with('surah')
             ->where('user_id', $user->id)
@@ -276,18 +295,34 @@ class RevisionEngine
             ])
             ->values();
 
+        // If the user has already met today's revision cap/time budget, or cleared all due items today,
+        // stop adding more items and mark today's revision as finished.
+        if ($completedTodayCount > 0 && ($remainingCap === 0 || $remainingBudget === 0 || $sorted->isEmpty())) {
+            return [
+                'due_today' => collect(),
+                'total_overdue' => $sorted->count(),
+                'daily_cap' => $cap,
+                'spread_days' => 0,
+                'daily_minutes' => $split['daily_minutes'],
+                'hifz_minutes_budget' => $split['hifz_minutes'],
+                'revision_minutes_budget' => $revisionBudget,
+                'recommended_minutes' => 0,
+                'finished_today' => true,
+            ];
+        }
+
         $selected = collect();
         $usedMinutes = 0;
 
         foreach ($sorted as $item) {
-            if ($selected->count() >= $cap) {
+            if ($selected->count() >= $remainingCap) {
                 break;
             }
             $effort = $this->estimateScheduleEffort($item);
             $item->setAttribute('estimated_minutes', $effort['estimated_minutes']);
             $item->setAttribute('line_reference', $effort['line_reference']);
 
-            if ($selected->isNotEmpty() && ($usedMinutes + $effort['estimated_minutes']) > $revisionBudget) {
+            if ($selected->isNotEmpty() && ($usedMinutes + $effort['estimated_minutes']) > $remainingBudget) {
                 continue;
             }
 
@@ -295,9 +330,9 @@ class RevisionEngine
             $usedMinutes += $effort['estimated_minutes'];
         }
 
-        // If nothing is due today yet, proactively recommend upcoming memorized portions
-        // that fit within today's revision time budget.
-        if ($selected->isEmpty()) {
+        // Only proactively recommend upcoming memorized portions if nothing is due today
+        // AND the user hasn't completed any revision yet today.
+        if ($selected->isEmpty() && $completedTodayCount === 0) {
             $upcoming = RevisionSchedule::query()
                 ->with('surah')
                 ->where('user_id', $user->id)
@@ -307,14 +342,14 @@ class RevisionEngine
                 ->get();
 
             foreach ($upcoming as $item) {
-                if ($selected->count() >= $cap) {
+                if ($selected->count() >= $remainingCap) {
                     break;
                 }
                 $effort = $this->estimateScheduleEffort($item);
                 $item->setAttribute('estimated_minutes', $effort['estimated_minutes']);
                 $item->setAttribute('line_reference', $effort['line_reference']);
 
-                if ($selected->isNotEmpty() && ($usedMinutes + $effort['estimated_minutes']) > $revisionBudget) {
+                if ($selected->isNotEmpty() && ($usedMinutes + $effort['estimated_minutes']) > $remainingBudget) {
                     break;
                 }
 
@@ -347,6 +382,7 @@ class RevisionEngine
             'hifz_minutes_budget' => $split['hifz_minutes'],
             'revision_minutes_budget' => $revisionBudget,
             'recommended_minutes' => $usedMinutes,
+            'finished_today' => false,
         ];
     }
 
