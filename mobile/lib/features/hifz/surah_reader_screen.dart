@@ -28,11 +28,13 @@ class SurahReaderScreen extends ConsumerStatefulWidget {
     required this.surahNumber,
     this.startAyah,
     this.endAyah,
+    this.lineReference,
   });
 
   final int surahNumber;
   final int? startAyah;
   final int? endAyah;
+  final String? lineReference;
 
   @override
   ConsumerState<SurahReaderScreen> createState() => _SurahReaderScreenState();
@@ -42,7 +44,10 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
   Future<_SurahReaderData>? _loadFuture;
   int? _activeSurahNumber;
 
-  bool get _isMushaf => widget.startAyah == null && widget.endAyah == null;
+  bool get _isFullMushaf =>
+      widget.startAyah == null &&
+      widget.endAyah == null &&
+      (widget.lineReference == null || widget.lineReference!.isEmpty);
 
   @override
   void initState() {
@@ -62,7 +67,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
       );
     }
 
-    if (_isMushaf) {
+    if (_isFullMushaf) {
       final allSurahs = await db.getAllSurahs();
       final surahsByNumber = {for (final s in allSurahs) s.number: s};
       final startPage = surah.pageStart;
@@ -81,10 +86,15 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
       startAyah: widget.startAyah,
       endAyah: widget.endAyah,
     );
+    final segments = await db.getCommitmentMushafSegments(
+      surahNumber: surah.number,
+      ayahs: ayahs,
+      lineReference: widget.lineReference,
+    );
     return _SurahReaderData(
       surah: surah,
       ayahs: ayahs,
-      mushafSegments: const [],
+      mushafSegments: segments,
       surahsByNumber: {surah.number: surah},
     );
   }
@@ -133,9 +143,9 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
         };
 
         return Scaffold(
-          backgroundColor: _isMushaf ? const Color(0xFFFAF5EA) : null,
+          backgroundColor: const Color(0xFFFAF5EA),
           appBar: AppBar(
-            backgroundColor: _isMushaf ? const Color(0xFFFAF5EA) : null,
+            backgroundColor: const Color(0xFFFAF5EA),
             title: Text(
               '${displayedSurah.number}. ${localizedSurahName(context, nameTransliteration: displayedSurah.nameTransliteration, nameArabic: displayedSurah.nameArabic, surahNumber: displayedSurah.number)}',
             ),
@@ -158,14 +168,14 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
           body: QuranReaderWidget(
             surahNumber: initialSurah.number,
             ayahs: data.ayahs,
-            mushafMode: _isMushaf,
+            mushafMode: true,
             surahArabicName: displayedSurah.nameArabic,
             mushafLineSegments: data.mushafSegments,
             surahNamesByNumber: surahNamesByNumber,
-            initialPageNumber: _isMushaf ? initialSurah.pageStart : null,
-            totalMushafPages: _isMushaf ? 604 : null,
-            mushafPageLoader: _isMushaf ? _loadMushafPage : null,
-            onMushafPageChanged: _isMushaf
+            initialPageNumber: _isFullMushaf ? initialSurah.pageStart : null,
+            totalMushafPages: _isFullMushaf ? 604 : null,
+            mushafPageLoader: _isFullMushaf ? _loadMushafPage : null,
+            onMushafPageChanged: _isFullMushaf
                 ? (pageNumber, primarySurahNumber) {
                     if (_activeSurahNumber != primarySurahNumber && mounted) {
                       setState(() {

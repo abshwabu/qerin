@@ -138,6 +138,75 @@ class QuranDatabase extends _$QuranDatabase {
     return query.get();
   }
 
+  /// Fetch exact Medina Mushaf line segments for a commitment slice on [pageNumber]
+  /// between [startLine] and [endLine] (inclusive).
+  Future<List<MushafLineSegmentRow>> getMushafSegmentsForLines({
+    required int pageNumber,
+    required int startLine,
+    required int endLine,
+    int? surahNumber,
+  }) {
+    final query = select(mushafLineSegments)
+      ..where(
+        (t) =>
+            t.pageNumber.equals(pageNumber) &
+            t.lineNumber.isBiggerOrEqualValue(startLine) &
+            t.lineNumber.isSmallerOrEqualValue(endLine),
+      );
+    if (surahNumber != null) {
+      query.where((t) => t.surahNumber.equals(surahNumber));
+    }
+    query.orderBy([
+      (t) => OrderingTerm.asc(t.lineNumber),
+      (t) => OrderingTerm.asc(t.segmentOrder),
+    ]);
+    return query.get();
+  }
+
+  /// Resolve the Medina Mushaf line segments for a commitment given an optional
+  /// [lineReference] (e.g. "Page 604, Lines 3–4") and fallback [ayahs].
+  Future<List<MushafLineSegmentRow>> getCommitmentMushafSegments({
+    required int surahNumber,
+    required List<QuranAyahRow> ayahs,
+    String? lineReference,
+  }) async {
+    final parsed = parseMushafLineReference(lineReference);
+    if (parsed != null) {
+      final segs = await getMushafSegmentsForLines(
+        pageNumber: parsed.pageNumber,
+        startLine: parsed.startLine,
+        endLine: parsed.endLine,
+        surahNumber: surahNumber,
+      );
+      if (segs.isNotEmpty) return segs;
+    }
+
+    if (ayahs.isEmpty) return const [];
+    final firstPage = ayahs.first.pageNumber;
+    final lastPage = ayahs.last.pageNumber;
+    if (firstPage == lastPage) {
+      final lineStarts = ayahs.map((a) => a.lineStart).whereType<int>();
+      final lineEnds = ayahs.map((a) => a.lineEnd).whereType<int>();
+      if (lineStarts.isNotEmpty && lineEnds.isNotEmpty) {
+        final minLine = lineStarts.reduce((a, b) => a < b ? a : b);
+        final maxLine = lineEnds.reduce((a, b) => a > b ? a : b);
+        final segs = await getMushafSegmentsForLines(
+          pageNumber: firstPage,
+          startLine: minLine,
+          endLine: maxLine,
+          surahNumber: surahNumber,
+        );
+        if (segs.isNotEmpty) return segs;
+      }
+    }
+
+    final ayahIds = ayahs.map((a) => a.id).toSet();
+    final pageSegs = await getMushafSegmentsForPages(firstPage, lastPage);
+    return pageSegs
+        .where((s) => s.ayahId != null && ayahIds.contains(s.ayahId))
+        .toList();
+  }
+
   Future<QuranPortionRow?> suggestNextPortion({int? afterSequenceOrder}) {
     final query = select(portions)
       ..orderBy([(t) => OrderingTerm.asc(t.sequenceOrder)])
@@ -174,6 +243,56 @@ LazyDatabase _openReadOnlyAssetDb() {
 
     return NativeDatabase.createInBackground(dbFile);
   });
+}
+
+/// Parsed Medina Mushaf page & line range from a reference like
+/// `'Page 604, Lines 3–4'` or `'Page 604, Line 3'`.
+class MushafLineRange {
+  const MushafLineRange({
+    required this.pageNumber,
+    required this.startLine,
+    required this.endLine,
+  });
+
+  final int pageNumber;
+  final int startLine;
+  final int endLine;
+
+  int get lineCount => (endLine - startLine) + 1;
+
+  String toCanonicalReference() => startLine == endLine
+      ? 'Page $pageNumber, Line $startLine'
+      : 'Page $pageNumber, Lines $startLine–$endLine';
+}
+
+MushafLineRange? parseMushafLineReference(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  final trimmed = raw.trim();
+  final rangeMatch = RegExp(
+    r'^Page\s+(\d+),\s*Lines?\s+(\d+)[–-](\d+)$',
+    caseSensitive: false,
+  ).firstMatch(trimmed);
+  if (rangeMatch != null) {
+    return MushafLineRange(
+      pageNumber: int.parse(rangeMatch.group(1)!),
+      startLine: int.parse(rangeMatch.group(2)!),
+      endLine: int.parse(rangeMatch.group(3)!),
+    );
+  }
+
+  final singleMatch = RegExp(
+    r'^Page\s+(\d+),\s*Line\s+(\d+)$',
+    caseSensitive: false,
+  ).firstMatch(trimmed);
+  if (singleMatch != null) {
+    final line = int.parse(singleMatch.group(2)!);
+    return MushafLineRange(
+      pageNumber: int.parse(singleMatch.group(1)!),
+      startLine: line,
+      endLine: line,
+    );
+  }
+  return null;
 }
 
 final quranDatabaseProvider = Provider<QuranDatabase>((ref) {

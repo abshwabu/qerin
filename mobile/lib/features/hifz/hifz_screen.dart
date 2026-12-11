@@ -125,9 +125,14 @@ class HifzScreen extends ConsumerWidget {
               if (!completedToday && suggested != null) ...[
                 InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  onTap: () => context.push(
-                    '/hifz/surah/${suggested.surahNumber}?start=${suggested.startAyah}&end=${suggested.endAyah}',
-                  ),
+                  onTap: () {
+                    final encodedRef = Uri.encodeQueryComponent(
+                      suggested.lineReference,
+                    );
+                    context.push(
+                      '/hifz/surah/${suggested.surahNumber}?start=${suggested.startAyah}&end=${suggested.endAyah}&lineRef=$encodedRef',
+                    );
+                  },
                   child: Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
@@ -146,11 +151,16 @@ class HifzScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          l10n.ayahRangeLabel(
-                            localizeLineReference(l10n, suggested.lineReference),
-                            suggested.startAyah,
-                            suggested.endAyah,
-                          ),
+                          suggested.lineReference.isNotEmpty
+                              ? localizeLineReference(
+                                  l10n,
+                                  suggested.lineReference,
+                                )
+                              : l10n.ayahRangeLabel(
+                                  '',
+                                  suggested.startAyah,
+                                  suggested.endAyah,
+                                ),
                           style:
                               Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     color: AppColors.offWhite,

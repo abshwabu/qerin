@@ -100,13 +100,15 @@ class MemorizationSessionController extends Controller
                 ->orderBy('number_in_surah')
                 ->get();
 
+            $lineRef = $this->formatLineReferenceFromAyahs($ayahs);
+
             return response()->json([
                 'mode' => 'retry',
                 'session' => null,
                 'surah' => new SurahResource($pendingRecord->surah),
                 'start_ayah' => $pendingRecord->start_ayah,
                 'end_ayah' => $pendingRecord->end_ayah,
-                'line_reference' => null,
+                'line_reference' => $lineRef,
                 'ayahs' => AyahResource::collection($ayahs),
             ]);
         }
@@ -264,5 +266,32 @@ class MemorizationSessionController extends Controller
             'newly_unlocked_milestones' => $unlockedMilestones,
             'duplicate' => false,
         ], 201);
+    }
+
+    /**
+     * Build a canonical Medina Mushaf line reference (e.g. "Page 604, Lines 3–4")
+     * from a collection of ayahs.
+     *
+     * @param  \Illuminate\Support\Collection<int, Ayah>  $ayahs
+     */
+    private function formatLineReferenceFromAyahs($ayahs): ?string
+    {
+        if ($ayahs->isEmpty()) {
+            return null;
+        }
+
+        $first = $ayahs->first();
+        $page = $first->page_number;
+        $samePageAyahs = $ayahs->where('page_number', $page);
+        $startLine = $samePageAyahs->min('line_start');
+        $endLine = $samePageAyahs->max('line_end');
+
+        if ($startLine === null || $endLine === null) {
+            return null;
+        }
+
+        return $startLine === $endLine
+            ? "Page {$page}, Line {$startLine}"
+            : "Page {$page}, Lines {$startLine}–{$endLine}";
     }
 }

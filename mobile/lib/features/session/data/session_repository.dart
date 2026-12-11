@@ -19,6 +19,7 @@ class ActiveSessionData {
     required this.currentStep,
     required this.checklist,
     required this.ayahs,
+    this.mushafSegments = const [],
     required this.isResumed,
   });
 
@@ -31,6 +32,7 @@ class ActiveSessionData {
   final int currentStep;
   final Map<int, bool> checklist;
   final List<QuranAyahRow> ayahs;
+  final List<MushafLineSegmentRow> mushafSegments;
   final bool isResumed;
 }
 
@@ -89,6 +91,13 @@ class SessionRepository {
           startAyah: local.startAyah,
           endAyah: local.endAyah,
         );
+        final mushafSegments = await _quranDb.getCommitmentMushafSegments(
+          surahNumber: surah.number,
+          ayahs: ayahs,
+          lineReference: local.lineReference,
+        );
+        final resolvedLineRef =
+            _resolveLineReference(local.lineReference, mushafSegments);
         final decoded = (jsonDecode(local.checklistJson) as Map<String, dynamic>)
             .map((k, v) => MapEntry(int.parse(k), v == true));
         return ActiveSessionData(
@@ -97,10 +106,11 @@ class SessionRepository {
           portionId: local.portionId,
           startAyah: local.startAyah,
           endAyah: local.endAyah,
-          lineReference: local.lineReference,
+          lineReference: resolvedLineRef,
           currentStep: local.currentStep,
           checklist: decoded,
           ayahs: ayahs,
+          mushafSegments: mushafSegments,
           isResumed: true,
         );
       }
@@ -170,6 +180,12 @@ class SessionRepository {
       startAyah: startAyah,
       endAyah: endAyah,
     );
+    final mushafSegments = await _quranDb.getCommitmentMushafSegments(
+      surahNumber: surah.number,
+      ayahs: ayahs,
+      lineReference: lineRef,
+    );
+    final resolvedLineRef = _resolveLineReference(lineRef, mushafSegments);
 
     final clientSessionId =
         'sess_${DateTime.now().millisecondsSinceEpoch}_${surah.number}';
@@ -181,7 +197,7 @@ class SessionRepository {
         portionId: Value(portionId),
         startAyah: startAyah,
         endAyah: endAyah,
-        lineReference: Value(lineRef),
+        lineReference: Value(resolvedLineRef),
         currentStep: const Value(1),
         status: const Value('in_progress'),
       ),
@@ -193,10 +209,11 @@ class SessionRepository {
       portionId: portionId,
       startAyah: startAyah,
       endAyah: endAyah,
-      lineReference: lineRef,
+      lineReference: resolvedLineRef,
       currentStep: 1,
       checklist: const {},
       ayahs: ayahs,
+      mushafSegments: mushafSegments,
       isResumed: false,
     );
   }
@@ -268,6 +285,28 @@ class SessionRepository {
     }
 
     await syncPendingSessions();
+  }
+
+  String? _resolveLineReference(
+    String? existing,
+    List<MushafLineSegmentRow> segments,
+  ) {
+    if (existing != null && existing.trim().isNotEmpty) {
+      return existing;
+    }
+    final textSegs = segments.where((s) => s.lineType == 'text').toList();
+    if (textSegs.isEmpty) return existing;
+    final page = textSegs.first.pageNumber;
+    final samePage = textSegs.where((s) => s.pageNumber == page);
+    final minLine =
+        samePage.map((s) => s.lineNumber).reduce((a, b) => a < b ? a : b);
+    final maxLine =
+        samePage.map((s) => s.lineNumber).reduce((a, b) => a > b ? a : b);
+    return MushafLineRange(
+      pageNumber: page,
+      startLine: minLine,
+      endLine: maxLine,
+    ).toCanonicalReference();
   }
 
   String _todayDateKey() {

@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
 
 import '../../core/localization/l10n_helpers.dart';
+import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
 import '../quran/presentation/quran_reader_widget.dart';
 import 'data/session_repository.dart';
@@ -176,11 +178,14 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    l10n.ayahRangeLabel(
-                      localizeLineReference(l10n, session.lineReference ?? ''),
-                      session.startAyah,
-                      session.endAyah,
-                    ),
+                    (session.lineReference != null &&
+                            session.lineReference!.isNotEmpty)
+                        ? localizeLineReference(l10n, session.lineReference!)
+                        : l10n.ayahRangeLabel(
+                            '',
+                            session.startAyah,
+                            session.endAyah,
+                          ),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.offWhite,
                         ),
@@ -196,23 +201,87 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
           ],
         );
       case 4:
+        final lineGroups = <int, List<MushafLineSegmentRow>>{};
+        for (final seg in session.mushafSegments) {
+          if (seg.lineType != 'text') continue;
+          lineGroups.putIfAbsent(seg.lineNumber, () => []).add(seg);
+        }
+        final sortedLines = lineGroups.keys.toList()..sort();
+
+        if (sortedLines.isEmpty) {
+          return ListView.builder(
+            padding: const EdgeInsets.all(20),
+            itemCount: session.ayahs.length,
+            itemBuilder: (context, index) {
+              final ayah = session.ayahs[index];
+              final checked = _checklist[ayah.numberInSurah] ?? false;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: CheckboxListTile(
+                  value: checked,
+                  onChanged: (v) {
+                    setState(() => _checklist[ayah.numberInSurah] = v == true);
+                  },
+                  title: Text(l10n.ayahLabel(ayah.verseKey)),
+                  subtitle: Text(
+                    ayah.textUthmani,
+                    textDirection: TextDirection.rtl,
+                  ),
+                ),
+              );
+            },
+          );
+        }
+
         return ListView.builder(
           padding: const EdgeInsets.all(20),
-          itemCount: session.ayahs.length,
+          itemCount: sortedLines.length,
           itemBuilder: (context, index) {
-            final ayah = session.ayahs[index];
-            final checked = _checklist[ayah.numberInSurah] ?? false;
+            final lineNumber = sortedLines[index];
+            final segs = lineGroups[lineNumber]!;
+            final pageNumber = segs.first.pageNumber;
+            final lineText = segs
+                .map((s) => s.textUthmani.trim())
+                .where((t) => t.isNotEmpty)
+                .join(' ');
+            final checked = _checklist[lineNumber] ?? false;
+
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
+              color: const Color(0xFFFAF5EA),
               child: CheckboxListTile(
+                key: Key('line_checklist_$lineNumber'),
                 value: checked,
                 onChanged: (v) {
-                  setState(() => _checklist[ayah.numberInSurah] = v == true);
+                  setState(() => _checklist[lineNumber] = v == true);
                 },
-                title: Text(l10n.ayahLabel(ayah.verseKey)),
-                subtitle: Text(
-                  ayah.textUthmani,
-                  textDirection: TextDirection.rtl,
+                title: Text(
+                  l10n.pageLineRef(pageNumber, lineNumber),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFF4B6443),
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        lineText,
+                        maxLines: 1,
+                        softWrap: false,
+                        textScaler: TextScaler.noScaling,
+                        style: AppTheme.quranTextStyle(
+                          fontSize: 21,
+                          height: 1.5,
+                          color: const Color(0xFF141414),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             );
@@ -238,6 +307,10 @@ class _GuidedSessionScreenState extends ConsumerState<GuidedSessionScreen> {
         return QuranReaderWidget(
           surahNumber: session.surah.number,
           ayahs: session.ayahs,
+          mushafMode: true,
+          surahArabicName: session.surah.nameArabic,
+          mushafLineSegments: session.mushafSegments,
+          surahNamesByNumber: {session.surah.number: session.surah.nameArabic},
         );
     }
   }

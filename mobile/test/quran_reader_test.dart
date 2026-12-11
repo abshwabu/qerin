@@ -390,6 +390,24 @@ void main() {
     expect(reportedSurah, 2);
   });
 
+  test('parseMushafLineReference parses single-line and multi-line Medina references', () {
+    final multi = parseMushafLineReference('Page 604, Lines 3–5');
+    expect(multi, isNotNull);
+    expect(multi!.pageNumber, 604);
+    expect(multi.startLine, 3);
+    expect(multi.endLine, 5);
+    expect(multi.lineCount, 3);
+    expect(multi.toCanonicalReference(), 'Page 604, Lines 3–5');
+
+    final single = parseMushafLineReference('Page 187, Line 2');
+    expect(single, isNotNull);
+    expect(single!.pageNumber, 187);
+    expect(single.startLine, 2);
+    expect(single.endLine, 2);
+    expect(single.lineCount, 1);
+    expect(single.toCanonicalReference(), 'Page 187, Line 2');
+  });
+
   test('PlaybackRepeatEngine repeats each ayah N times and loops range when enabled', () {
     // Repeat 1st ayah (index 0) up to 3x
     final r1 = PlaybackRepeatEngine.nextStep(

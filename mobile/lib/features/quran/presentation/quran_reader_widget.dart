@@ -461,9 +461,13 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                     .clamp(240.0, 900.0);
 
             final lineCount = sortedLineNumbers.length.clamp(1, 15);
+            final isCommitmentSlice =
+                !isOpeningPage && !_isDynamicMushaf && lineCount < 15;
             final lineHeight = isOpeningPage
                 ? ((availableForLines - 40) / lineCount).clamp(32.0, 52.0)
-                : (availableForLines / 15).clamp(24.0, 52.0);
+                : isCommitmentSlice
+                    ? 44.0
+                    : (availableForLines / 15).clamp(24.0, 52.0);
 
             final lineWidgets = <Widget>[];
             for (final lineNum in sortedLineNumbers) {
@@ -525,26 +529,45 @@ class _QuranReaderWidgetState extends ConsumerState<QuranReaderWidget> {
                       ? Center(
                           child: MushafOpeningPageFrame(child: pageBody),
                         )
-                      : Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFAF5EA),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: const Color(0xFFD8CEB8),
-                              width: 1.0,
+                      : isCommitmentSlice
+                          ? Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFAF5EA),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: const Color(0xFFD8CEB8),
+                                    width: 1.0,
+                                  ),
+                                ),
+                                child: pageBody,
+                              ),
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFAF5EA),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFD8CEB8),
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final w in lineWidgets)
+                                    Expanded(child: w),
+                                ],
+                              ),
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final w in lineWidgets) Expanded(child: w),
-                            ],
-                          ),
-                        ),
                 ),
               ],
             );
