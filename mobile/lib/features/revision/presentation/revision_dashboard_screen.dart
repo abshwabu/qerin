@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hifz_companion/l10n/app_localizations.dart';
 
 import '../../../core/localization/l10n_helpers.dart';
+import '../../../core/storage/quran_database.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../plan/presentation/hifz_plan_controller.dart';
 import '../data/revision_repository.dart';
@@ -97,6 +98,210 @@ class _RevisionDashboardScreenState
     }
   }
 
+  Future<void> _pickCustomSurahToRevise(AppLocalizations l10n) async {
+    final surahs = await ref.read(quranDatabaseProvider).getAllSurahs();
+    if (!mounted || surahs.isEmpty) return;
+
+    var query = '';
+    final chosen = await showModalBottomSheet<QuranSurahRow>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final filtered = surahs.where((s) {
+            if (query.trim().isEmpty) return true;
+            final q = query.trim().toLowerCase();
+            return s.nameTransliteration.toLowerCase().contains(q) ||
+                s.nameEnglish.toLowerCase().contains(q) ||
+                s.nameArabic.contains(q) ||
+                s.number.toString() == q;
+          }).toList();
+
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.72,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Revise Custom Surah',
+                          style: Theme.of(ctx).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          key: const Key('custom_revision_surah_search'),
+                          decoration: InputDecoration(
+                            hintText: l10n.onboardingSearchSurah,
+                            prefixIcon: const Icon(Icons.search),
+                          ),
+                          onChanged: (v) => setSheetState(() => query = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (_, idx) {
+                        final s = filtered[idx];
+                        return ListTile(
+                          key: Key('custom_revision_surah_${s.number}'),
+                          leading: CircleAvatar(
+                            backgroundColor: AppColors.warmSandLight,
+                            foregroundColor: AppColors.deepForest,
+                            child: Text('${s.number}'),
+                          ),
+                          title: Text(
+                            localizedSurahName(
+                              ctx,
+                              nameTransliteration: s.nameTransliteration,
+                              nameArabic: s.nameArabic,
+                              surahNumber: s.number,
+                            ),
+                          ),
+                          subtitle: Text('Page ${s.pageStart} · ${s.ayahCount} ayahs'),
+                          trailing: Text(s.nameArabic),
+                          onTap: () => Navigator.pop(ctx, s),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (chosen == null || !mounted) return;
+    await _showCustomSurahActionSheet(l10n, chosen);
+  }
+
+  Future<void> _showCustomSurahActionSheet(
+    AppLocalizations l10n,
+    QuranSurahRow surah,
+  ) async {
+    var isFull = true;
+    var startAyah = 1;
+    var endAyah = surah.ayahCount;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final surahTitle = localizedSurahName(
+            ctx,
+            nameTransliteration: surah.nameTransliteration,
+            nameArabic: surah.nameArabic,
+            surahNumber: surah.number,
+          );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '${surah.number}. $surahTitle',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<bool>(
+                    segments: [
+                      ButtonSegment(
+                        value: true,
+                        label: Text(l10n.salahFullSurah(surah.ayahCount)),
+                      ),
+                      ButtonSegment(
+                        value: false,
+                        label: Text(l10n.salahPartialSurah),
+                      ),
+                    ],
+                    selected: {isFull},
+                    onSelectionChanged: (s) {
+                      setSheetState(() {
+                        isFull = s.first;
+                        if (isFull) {
+                          startAyah = 1;
+                          endAyah = surah.ayahCount;
+                        }
+                      });
+                    },
+                  ),
+                  if (!isFull) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            initialValue: startAyah,
+                            decoration: InputDecoration(
+                              labelText: l10n.salahStartAyah,
+                            ),
+                            items: [
+                              for (var i = 1; i <= surah.ayahCount; i++)
+                                DropdownMenuItem(value: i, child: Text('$i')),
+                            ],
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setSheetState(() {
+                                startAyah = v;
+                                if (endAyah < startAyah) endAyah = startAyah;
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            initialValue: endAyah,
+                            decoration: InputDecoration(
+                              labelText: l10n.salahEndAyah,
+                            ),
+                            items: [
+                              for (var i = startAyah; i <= surah.ayahCount; i++)
+                                DropdownMenuItem(value: i, child: Text('$i')),
+                            ],
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setSheetState(() => endAyah = v);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      if (isFull) {
+                        context.push('/hifz/surah/${surah.number}');
+                      } else {
+                        context.push(
+                          '/hifz/surah/${surah.number}?start=$startAyah&end=$endAyah',
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.menu_book_rounded, size: 18),
+                    label: const Text('Open in Medina Mushaf'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _openInMushaf(RevisionItem item) {
     if (item.pageNumber != null) {
       context.push('/hifz/surah/${item.surahId}?page=${item.pageNumber}');
@@ -130,7 +335,14 @@ class _RevisionDashboardScreenState
                 padding: const EdgeInsets.all(20),
                 children: [
                   _buildProgressCard(context, l10n, data, isRevisionOnly),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    key: const Key('revise_custom_surah_btn'),
+                    onPressed: () => _pickCustomSurahToRevise(l10n),
+                    icon: const Icon(Icons.menu_book_outlined, size: 18),
+                    label: const Text('Revise Custom Surah'),
+                  ),
+                  const SizedBox(height: 20),
                   _buildRecommendedSection(context, l10n, data),
                   if (!isRevisionOnly) ...[
                     const SizedBox(height: 20),
