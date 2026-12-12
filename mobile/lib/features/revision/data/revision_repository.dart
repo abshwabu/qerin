@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../../../core/storage/app_database.dart';
+import '../../../core/storage/quran_database.dart';
 import '../domain/revision_engine.dart';
 
 class RevisionDashboardData {
@@ -40,16 +43,181 @@ class RevisionRepository {
   RevisionRepository({
     required Dio dio,
     required AppDatabase appDb,
+    required QuranDatabase quranDb,
   })  : _dio = dio,
-        _appDb = appDb;
+        _appDb = appDb,
+        _quranDb = quranDb;
 
   final Dio _dio;
   final AppDatabase _appDb;
+  final QuranDatabase _quranDb;
+
+  static const _hafizCursorKey = 'hafiz_revision_cursor_page';
+  static const _hafizTodayKey = 'hafiz_revision_today_json';
+
+  String _todayDateKey() {
+    final now = DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  /// Builds today's page-by-page Medina Mushaf revision plan for a Hafiz
+  /// (user who memorized the entire Quran, `isRevisionOnly == true`).
+  Future<RevisionDashboardData> fetchHafizDailyPages({
+    required int dailyPages,
+    required int dailyMinutes,
+  }) async {
+    final targetPages = dailyPages.clamp(1, 60);
+    final todayKey = _todayDateKey();
+    final rawToday = await _appDb.getPreference(_hafizTodayKey);
+
+    int startPage;
+    Set<int> completedPages = {};
+
+    if (rawToday != null && rawToday.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawToday) as Map<String, dynamic>;
+        if (decoded['date'] == todayKey) {
+          startPage = ((decoded['start_page'] as num?)?.toInt() ?? 1).clamp(1, 604);
+          completedPages = ((decoded['completed_pages'] as List<dynamic>?) ?? [])
+              .map((e) => (e as num).toInt())
+              .toSet();
+        } else {
+          // New day: advance cursor past yesterday's completed pages.
+          final prevStart = (decoded['start_page'] as num?)?.toInt() ?? 1;
+          final prevDone =
+              ((decoded['completed_pages'] as List<dynamic>?) ?? []).length;
+          final nextCursor = prevDone > 0
+              ? (((prevStart - 1 + prevDone) % 604) + 1)
+              : prevStart;
+          await _appDb.setPreference(_hafizCursorKey, '$nextCursor');
+          startPage = nextCursor;
+        }
+      } catch (_) {
+        startPage = int.tryParse(
+                (await _appDb.getPreference(_hafizCursorKey)) ?? '1') ??
+            1;
+      }
+    } else {
+      startPage = int.tryParse(
+              (await _appDb.getPreference(_hafizCursorKey)) ?? '1') ??
+          1;
+    }
+
+    startPage = startPage.clamp(1, 604);
+    await _appDb.setPreference(
+      _hafizTodayKey,
+      jsonEncode({
+        'date': todayKey,
+        'start_page': startPage,
+        'completed_pages': completedPages.toList(),
+      }),
+    );
+
+    final allSurahs = await _quranDb.getAllSurahs();
+    final surahByNumber = {for (final s in allSurahs) s.number: s};
+
+    final dueToday = <RevisionItem>[];
+    final perPageMins =
+        (dailyMinutes / targetPages).round().clamp(1, 30);
+
+    for (var i = 0; i < targetPages; i++) {
+      final pageNum = ((startPage - 1 + i) % 604) + 1;
+      if (completedPages.contains(pageNum)) continue;
+
+      final pageAyahs = await _quranDb.getAyahsForPages(pageNum, pageNum);
+      final firstAyah = pageAyahs.isNotEmpty ? pageAyahs.first : null;
+      final surahNum = firstAyah?.surahId ?? 1;
+      final surahRow = surahByNumber[surahNum];
+      final juzNum = firstAyah?.juzNumber ?? 1;
+
+      dueToday.add(
+        RevisionItem(
+          id: 900000 + pageNum,
+          surahId: surahNum,
+          startAyah: firstAyah?.numberInSurah ?? 1,
+          endAyah: pageAyahs.isNotEmpty ? pageAyahs.last.numberInSurah : 1,
+          category: 'long_term_revision',
+          dueDate: DateTime.now(),
+          intervalDays: 1,
+          easeFactor: 2.5,
+          lapseCount: 0,
+          consecutiveStrong: 0,
+          completionStatus: 'pending',
+          surahName: surahRow?.nameTransliteration ?? 'Page $pageNum',
+          surahNameArabic: surahRow?.nameArabic,
+          estimatedMinutes: perPageMins,
+          lineReference: 'Page $pageNum · Juz $juzNum',
+          pageNumber: pageNum,
+        ),
+      );
+    }
+
+    final finishedToday = dueToday.isEmpty && completedPages.isNotEmpty;
+    final remainingMins =
+        dueToday.fold<int>(0, (sum, item) => sum + item.estimatedMinutes);
+
+    return RevisionDashboardData(
+      dueToday: dueToday,
+      weakPortions: const [],
+      recentlyMemorized: const [],
+      longTerm: const [],
+      completedTodayCount: completedPages.length,
+      dailyCap: targetPages,
+      backlogSpreadDays: 0,
+      dailyMinutes: dailyMinutes,
+      hifzMinutesBudget: 0,
+      revisionMinutesBudget: dailyMinutes,
+      recommendedMinutes: remainingMins,
+      finishedToday: finishedToday,
+    );
+  }
+
+  Future<void> completeHafizPage(int pageNumber) async {
+    final todayKey = _todayDateKey();
+    final rawToday = await _appDb.getPreference(_hafizTodayKey);
+    var startPage = pageNumber;
+    final completed = <int>{};
+
+    if (rawToday != null && rawToday.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawToday) as Map<String, dynamic>;
+        if (decoded['date'] == todayKey) {
+          startPage = (decoded['start_page'] as num?)?.toInt() ?? pageNumber;
+          completed.addAll(
+            ((decoded['completed_pages'] as List<dynamic>?) ?? [])
+                .map((e) => (e as num).toInt()),
+          );
+        }
+      } catch (_) {}
+    }
+
+    completed.add(pageNumber);
+    await _appDb.setPreference(
+      _hafizTodayKey,
+      jsonEncode({
+        'date': todayKey,
+        'start_page': startPage,
+        'completed_pages': completed.toList(),
+      }),
+    );
+  }
 
   Future<RevisionDashboardData> fetchDashboard({
     String preference = 'balanced',
     int dailyMinutes = 15,
+    bool isRevisionOnly = false,
+    int? dailyPages,
   }) async {
+    if (isRevisionOnly) {
+      return fetchHafizDailyPages(
+        dailyPages: dailyPages ?? 5,
+        dailyMinutes: dailyMinutes,
+      );
+    }
+
     try {
       final resp = await _dio.get<Map<String, dynamic>>('/revisions/dashboard');
       final body = resp.data!;
@@ -227,6 +395,11 @@ class RevisionRepository {
     required RevisionItem item,
     required String quality,
   }) async {
+    if (item.pageNumber != null && item.id >= 900000) {
+      await completeHafizPage(item.pageNumber!);
+      return;
+    }
+
     final clientLogId =
         'rev_${item.id}_${DateTime.now().millisecondsSinceEpoch}';
     final now = DateTime.now();
@@ -283,5 +456,6 @@ final revisionRepositoryProvider = Provider<RevisionRepository>((ref) {
   return RevisionRepository(
     dio: ref.watch(dioProvider),
     appDb: ref.watch(appDatabaseProvider),
+    quranDb: ref.watch(quranDatabaseProvider),
   );
 });

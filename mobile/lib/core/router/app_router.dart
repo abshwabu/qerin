@@ -108,11 +108,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                         state.uri.queryParameters['end'] ?? '',
                       );
                       final lineRef = state.uri.queryParameters['lineRef'];
+                      final page = int.tryParse(
+                        state.uri.queryParameters['page'] ?? '',
+                      );
                       return SurahReaderScreen(
                         surahNumber: id,
                         startAyah: start,
                         endAyah: end,
                         lineReference: lineRef,
+                        initialPage: page,
                       );
                     },
                   ),

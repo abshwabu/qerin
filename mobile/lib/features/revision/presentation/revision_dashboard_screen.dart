@@ -35,6 +35,8 @@ class _RevisionDashboardScreenState
     final data = await ref.read(revisionRepositoryProvider).fetchDashboard(
           preference: plan?.revisionPreference ?? 'balanced',
           dailyMinutes: plan?.dailyMinutes ?? 15,
+          isRevisionOnly: plan?.isRevisionOnly ?? false,
+          dailyPages: plan?.dailyPages,
         );
     if (mounted) {
       setState(() {
@@ -60,6 +62,10 @@ class _RevisionDashboardScreenState
   }
 
   void _openInMushaf(RevisionItem item) {
+    if (item.pageNumber != null) {
+      context.push('/hifz/surah/${item.surahId}?page=${item.pageNumber}');
+      return;
+    }
     final base =
         '/hifz/surah/${item.surahId}?start=${item.startAyah}&end=${item.endAyah}';
     if (item.lineReference != null && item.lineReference!.isNotEmpty) {
@@ -74,6 +80,9 @@ class _RevisionDashboardScreenState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final data = _data;
+    final isRevisionOnly =
+        ref.watch(hifzPlanControllerProvider).valueOrNull?.isRevisionOnly ??
+            false;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.revisionDashboardTitle)),
@@ -84,35 +93,37 @@ class _RevisionDashboardScreenState
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  _buildProgressCard(context, l10n, data),
+                  _buildProgressCard(context, l10n, data, isRevisionOnly),
                   const SizedBox(height: 24),
                   _buildRecommendedSection(context, l10n, data),
-                  const SizedBox(height: 20),
-                  _buildSection(
-                    context,
-                    l10n,
-                    title: l10n.weakPortionsTitle(data.weakPortions.length),
-                    items: data.weakPortions,
-                    emptyText: l10n.weakPortionsEmpty,
-                  ),
-                  const SizedBox(height: 20),
-                  _buildSection(
-                    context,
-                    l10n,
-                    title: l10n.recentlyMemorizedTitle(
-                      data.recentlyMemorized.length,
+                  if (!isRevisionOnly) ...[
+                    const SizedBox(height: 20),
+                    _buildSection(
+                      context,
+                      l10n,
+                      title: l10n.weakPortionsTitle(data.weakPortions.length),
+                      items: data.weakPortions,
+                      emptyText: l10n.weakPortionsEmpty,
                     ),
-                    items: data.recentlyMemorized,
-                    emptyText: l10n.recentlyMemorizedEmpty,
-                  ),
-                  const SizedBox(height: 20),
-                  _buildSection(
-                    context,
-                    l10n,
-                    title: l10n.longTermRevisionTitle(data.longTerm.length),
-                    items: data.longTerm,
-                    emptyText: l10n.longTermRevisionEmpty,
-                  ),
+                    const SizedBox(height: 20),
+                    _buildSection(
+                      context,
+                      l10n,
+                      title: l10n.recentlyMemorizedTitle(
+                        data.recentlyMemorized.length,
+                      ),
+                      items: data.recentlyMemorized,
+                      emptyText: l10n.recentlyMemorizedEmpty,
+                    ),
+                    const SizedBox(height: 20),
+                    _buildSection(
+                      context,
+                      l10n,
+                      title: l10n.longTermRevisionTitle(data.longTerm.length),
+                      items: data.longTerm,
+                      emptyText: l10n.longTermRevisionEmpty,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -123,6 +134,7 @@ class _RevisionDashboardScreenState
     BuildContext context,
     AppLocalizations l10n,
     RevisionDashboardData data,
+    bool isRevisionOnly,
   ) {
     final totalTodayTarget =
         (data.completedTodayCount + data.dueToday.length).clamp(1, 999);
@@ -150,9 +162,14 @@ class _RevisionDashboardScreenState
             spacing: 8,
             runSpacing: 6,
             children: [
-              _TimePill(
-                label: '${data.hifzMinutesBudget} min Hifz',
-              ),
+              if (isRevisionOnly)
+                _TimePill(
+                  label: '${data.dailyCap} pages/day',
+                )
+              else
+                _TimePill(
+                  label: '${data.hifzMinutesBudget} min Hifz',
+                ),
               _TimePill(
                 label: '${data.revisionMinutesBudget} min Revision',
                 highlighted: true,

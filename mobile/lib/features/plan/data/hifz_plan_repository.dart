@@ -1,18 +1,21 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../../../core/storage/app_database.dart';
+import '../../../core/storage/quran_database.dart';
 import '../../auth/domain/user_model.dart';
 import '../domain/hifz_plan_model.dart';
 
 class HifzPlanRepository {
-  HifzPlanRepository(this._dio, this._db);
+  HifzPlanRepository(this._dio, this._db, this._quranDb);
 
   final Dio _dio;
   final AppDatabase _db;
+  final QuranDatabase _quranDb;
 
   static const _cacheKey = 'cached_hifz_plan_json';
 
@@ -113,6 +116,34 @@ class HifzPlanRepository {
         }),
       );
       await _db.setPreference('cached_user_json', jsonEncode(updatedUser.toJson()));
+
+      // Seed local revision schedules for any memorized surahs selected offline.
+      if (!effectiveRevisionOnly && memorizedSurahIds.isNotEmpty) {
+        final allSurahs = await _quranDb.getAllSurahs();
+        final byId = {for (final s in allSurahs) s.id: s};
+        final now = DateTime.now();
+        final entries = <LocalRevisionSchedulesCompanion>[];
+        var localId = 1;
+        for (final surahId in memorizedSurahIds) {
+          final surah = byId[surahId];
+          if (surah == null) continue;
+          entries.add(
+            LocalRevisionSchedulesCompanion.insert(
+              id: Value(localId++),
+              surahId: surah.number,
+              startAyah: 1,
+              endAyah: surah.ayahCount,
+              category: const Value('recent_revision'),
+              dueDate: now,
+              intervalDays: const Value(3),
+              completionStatus: const Value('pending'),
+            ),
+          );
+        }
+        if (entries.isNotEmpty) {
+          await _db.replaceLocalRevisionSchedules(entries);
+        }
+      }
       return (updatedUser, plan);
     }
 
@@ -275,5 +306,6 @@ final hifzPlanRepositoryProvider = Provider<HifzPlanRepository>((ref) {
   return HifzPlanRepository(
     ref.watch(dioProvider),
     ref.watch(appDatabaseProvider),
+    ref.watch(quranDatabaseProvider),
   );
 });

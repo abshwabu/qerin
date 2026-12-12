@@ -29,12 +29,14 @@ class SurahReaderScreen extends ConsumerStatefulWidget {
     this.startAyah,
     this.endAyah,
     this.lineReference,
+    this.initialPage,
   });
 
   final int surahNumber;
   final int? startAyah;
   final int? endAyah;
   final String? lineReference;
+  final int? initialPage;
 
   @override
   ConsumerState<SurahReaderScreen> createState() => _SurahReaderScreenState();
@@ -70,7 +72,7 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
     if (_isFullMushaf) {
       final allSurahs = await db.getAllSurahs();
       final surahsByNumber = {for (final s in allSurahs) s.number: s};
-      final startPage = surah.pageStart;
+      final startPage = (widget.initialPage ?? surah.pageStart).clamp(1, 604);
       final ayahs = await db.getAyahsForPages(startPage, startPage);
       final segments = await db.getMushafSegmentsForPages(startPage, startPage);
       return _SurahReaderData(
@@ -172,7 +174,9 @@ class _SurahReaderScreenState extends ConsumerState<SurahReaderScreen> {
             surahArabicName: displayedSurah.nameArabic,
             mushafLineSegments: data.mushafSegments,
             surahNamesByNumber: surahNamesByNumber,
-            initialPageNumber: _isFullMushaf ? initialSurah.pageStart : null,
+            initialPageNumber: _isFullMushaf
+                ? (widget.initialPage ?? initialSurah.pageStart).clamp(1, 604)
+                : null,
             totalMushafPages: _isFullMushaf ? 604 : null,
             mushafPageLoader: _isFullMushaf ? _loadMushafPage : null,
             onMushafPageChanged: _isFullMushaf

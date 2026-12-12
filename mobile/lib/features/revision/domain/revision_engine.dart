@@ -32,6 +32,7 @@ class RevisionItem {
     this.surahNameArabic,
     this.estimatedMinutes = 1,
     this.lineReference,
+    this.pageNumber,
   });
 
   final int id;
@@ -50,6 +51,7 @@ class RevisionItem {
   final String? surahNameArabic;
   final int estimatedMinutes;
   final String? lineReference;
+  final int? pageNumber;
 
   factory RevisionItem.fromJson(Map<String, dynamic> json) {
     final surah = json['surah'] as Map<String, dynamic>?;
