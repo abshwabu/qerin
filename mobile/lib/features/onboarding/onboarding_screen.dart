@@ -31,6 +31,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _dailyMinutes = 15;
   int _dailyLines = 3;
   int _dailyPages = 5;
+  bool _useCustomMinutes = false;
+  bool _useCustomPages = false;
   String _sessionTime = 'fajr';
   final _customTimeController = TextEditingController();
   final _customPagesController = TextEditingController(text: '5');
@@ -410,30 +412,42 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               for (final mins in const [15, 30, 45, 60])
                 ChoiceChip(
                   label: Text(l10n.minutesShort(mins)),
-                  selected: _dailyMinutes == mins,
+                  selected: !_useCustomMinutes && _dailyMinutes == mins,
                   onSelected: (_) => setState(() {
+                    _useCustomMinutes = false;
                     _dailyMinutes = mins;
                     _customMinutesController.text = '$mins';
                   }),
                 ),
+              ChoiceChip(
+                key: const Key('custom_daily_minutes_chip'),
+                label: Text(l10n.sessionCustom),
+                selected: _useCustomMinutes,
+                onSelected: (_) => setState(() {
+                  _useCustomMinutes = true;
+                  _customMinutesController.text = '$_dailyMinutes';
+                }),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('custom_daily_minutes_input'),
-            controller: _customMinutesController,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Custom daily minutes (5–240)',
-              suffixText: 'min',
+          if (_useCustomMinutes) ...[
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('custom_daily_minutes_input'),
+              controller: _customMinutesController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Custom daily minutes (5–240)',
+                suffixText: 'min',
+              ),
+              onChanged: (v) {
+                final parsed = int.tryParse(v.trim());
+                if (parsed != null && parsed >= 5 && parsed <= 240) {
+                  setState(() => _dailyMinutes = parsed);
+                }
+              },
             ),
-            onChanged: (v) {
-              final parsed = int.tryParse(v.trim());
-              if (parsed != null && parsed >= 5 && parsed <= 240) {
-                setState(() => _dailyMinutes = parsed);
-              }
-            },
-          ),
+          ],
         ] else
           SegmentedButton<int>(
             segments: [
@@ -458,30 +472,42 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               for (final pages in const [2, 5, 10, 20])
                 ChoiceChip(
                   label: Text(pages == 20 ? '20 pages (1 Juz)' : '$pages pages'),
-                  selected: _dailyPages == pages,
+                  selected: !_useCustomPages && _dailyPages == pages,
                   onSelected: (_) => setState(() {
+                    _useCustomPages = false;
                     _dailyPages = pages;
                     _customPagesController.text = '$pages';
                   }),
                 ),
+              ChoiceChip(
+                key: const Key('custom_daily_pages_chip'),
+                label: Text(l10n.sessionCustom),
+                selected: _useCustomPages,
+                onSelected: (_) => setState(() {
+                  _useCustomPages = true;
+                  _customPagesController.text = '$_dailyPages';
+                }),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('custom_daily_pages_input'),
-            controller: _customPagesController,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Custom daily pages (1–60)',
-              suffixText: 'pages',
+          if (_useCustomPages) ...[
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('custom_daily_pages_input'),
+              controller: _customPagesController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Custom daily pages (1–60)',
+                suffixText: 'pages',
+              ),
+              onChanged: (v) {
+                final parsed = int.tryParse(v.trim());
+                if (parsed != null && parsed >= 1 && parsed <= 60) {
+                  setState(() => _dailyPages = parsed);
+                }
+              },
             ),
-            onChanged: (v) {
-              final parsed = int.tryParse(v.trim());
-              if (parsed != null && parsed >= 1 && parsed <= 60) {
-                setState(() => _dailyPages = parsed);
-              }
-            },
-          ),
+          ],
         ] else ...[
           Text(
             l10n.onboardingDailyTarget,
