@@ -24,6 +24,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   String _socialMode = 'independent';
   final Set<int> _memorizedSurahIds = {};
   String _surahSearch = '';
+  bool _finishedSelectingSurahs = false;
+  final ScrollController _surahListController = ScrollController();
+  static const double _surahRowHeight = 68.0;
 
   int _dailyMinutes = 15;
   int _dailyLines = 3;
@@ -43,6 +46,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   void dispose() {
     _customTimeController.dispose();
+    _surahListController.dispose();
     super.dispose();
   }
 
@@ -240,46 +244,160 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),
-        TextField(
-          decoration: InputDecoration(
-            hintText: l10n.onboardingSearchSurah,
-            prefixIcon: const Icon(Icons.search),
-          ),
-          onChanged: (v) => setState(() => _surahSearch = v),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          height: 240,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: ListView.builder(
-            itemCount: filtered.length,
-            itemBuilder: (context, index) {
-              final surah = filtered[index];
-              final checked = _memorizedSurahIds.contains(surah.id);
-              return CheckboxListTile(
-                value: checked,
-                title: Text(
-                  '${surah.number}. ${localizedSurahName(context, nameTransliteration: surah.nameTransliteration, nameArabic: surah.nameArabic, surahNumber: surah.number)}',
+        AnimatedCrossFade(
+          duration: const Duration(milliseconds: 240),
+          crossFadeState: _finishedSelectingSurahs
+              ? CrossFadeState.showSecond
+              : CrossFadeState.showFirst,
+          firstChild: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                decoration: InputDecoration(
+                  hintText: l10n.onboardingSearchSurah,
+                  prefixIcon: const Icon(Icons.search),
                 ),
-                subtitle: isEnglishLocale(context)
-                    ? Text(surah.nameEnglish)
-                    : null,
-                secondary: Text(surah.nameArabic),
-                onChanged: (val) {
-                  setState(() {
-                    if (val == true) {
-                      _memorizedSurahIds.add(surah.id);
-                    } else {
-                      _memorizedSurahIds.remove(surah.id);
-                    }
-                  });
-                },
-              );
-            },
+                onChanged: (v) => setState(() => _surahSearch = v),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                height: 256,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: ListView.builder(
+                  key: const Key('onboarding_surah_list'),
+                  controller: _surahListController,
+                  itemExtent: _surahRowHeight,
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final surah = filtered[index];
+                    final checked = _memorizedSurahIds.contains(surah.id);
+                    return Material(
+                      color: checked
+                          ? AppColors.warmSandLight.withValues(alpha: 0.45)
+                          : Colors.transparent,
+                      child: CheckboxListTile(
+                        key: Key('onboarding_surah_${surah.number}'),
+                        value: checked,
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${surah.number}. ${localizedSurahName(context, nameTransliteration: surah.nameTransliteration, nameArabic: surah.nameArabic, surahNumber: surah.number)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (checked)
+                              Container(
+                                margin: const EdgeInsets.only(left: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.deepForest,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Text(
+                                  'Finished',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.offWhite,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        subtitle: isEnglishLocale(context)
+                            ? Text(
+                                surah.nameEnglish,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : null,
+                        secondary: Text(surah.nameArabic),
+                        onChanged: (val) {
+                          setState(() {
+                            if (val == true) {
+                              _memorizedSurahIds.add(surah.id);
+                            } else {
+                              _memorizedSurahIds.remove(surah.id);
+                            }
+                          });
+                          if (val == true &&
+                              _surahListController.hasClients &&
+                              index + 1 < filtered.length) {
+                            final maxExtent =
+                                _surahListController.position.maxScrollExtent;
+                            final targetOffset =
+                                ((index + 1) * _surahRowHeight)
+                                    .clamp(0.0, maxExtent);
+                            _surahListController.animateTo(
+                              targetOffset,
+                              duration: const Duration(milliseconds: 240),
+                              curve: Curves.easeOutCubic,
+                            );
+                          }
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+              Card(
+                color: AppColors.warmSandLight.withValues(alpha: 0.6),
+                child: CheckboxListTile(
+                  key: const Key('surah_finished_checklist'),
+                  value: _finishedSelectingSurahs,
+                  title: const Text(
+                    'Finished',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.deepForest,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${_memorizedSurahIds.length} selected — check when finished choosing surahs',
+                  ),
+                  onChanged: (v) {
+                    setState(() => _finishedSelectingSurahs = v == true);
+                  },
+                ),
+              ),
+            ],
+          ),
+          secondChild: Card(
+            color: AppColors.warmSandLight,
+            child: CheckboxListTile(
+              key: const Key('surah_finished_checklist_collapsed'),
+              value: true,
+              title: const Text(
+                'Finished',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.deepForest,
+                ),
+              ),
+              subtitle: Text(
+                l10n.onboardingMemorizedSummary(_memorizedSurahIds.length),
+              ),
+              secondary: TextButton(
+                onPressed: () =>
+                    setState(() => _finishedSelectingSurahs = false),
+                child: const Text('Edit'),
+              ),
+              onChanged: (v) {
+                if (v == false) {
+                  setState(() => _finishedSelectingSurahs = false);
+                }
+              },
+            ),
           ),
         ),
       ],
