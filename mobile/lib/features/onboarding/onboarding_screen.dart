@@ -5,6 +5,7 @@ import 'package:hifz_companion/l10n/app_localizations.dart';
 import '../../core/localization/l10n_helpers.dart';
 import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
+import '../auth/presentation/auth_controller.dart';
 import '../plan/presentation/hifz_plan_controller.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -173,6 +174,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     AppLocalizations l10n,
     List<QuranSurahRow> surahs,
   ) {
+    final isOfflineGuest =
+        ref.watch(authControllerProvider).valueOrNull?.isOfflineGuest ?? false;
     final filtered = surahs.where((s) {
       if (_surahSearch.trim().isEmpty) return true;
       final q = _surahSearch.trim().toLowerCase();
@@ -212,31 +215,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           selected: {_level},
           onSelectionChanged: (s) => setState(() => _level = s.first),
         ),
-        const SizedBox(height: 20),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.onboardingHasTeacher),
-          value: _hasTeacher,
-          onChanged: (v) => setState(() => _hasTeacher = v),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.onboardingSocialMode,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 10),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(
-              value: 'independent',
-              label: Text(l10n.modeIndependent),
-            ),
-            ButtonSegment(value: 'partner', label: Text(l10n.modePartner)),
-            ButtonSegment(value: 'group', label: Text(l10n.modeGroup)),
-          ],
-          selected: {_socialMode},
-          onSelectionChanged: (s) => setState(() => _socialMode = s.first),
-        ),
+        if (!isOfflineGuest) ...[
+          const SizedBox(height: 20),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.onboardingHasTeacher),
+            value: _hasTeacher,
+            onChanged: (v) => setState(() => _hasTeacher = v),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.onboardingSocialMode,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(
+                value: 'independent',
+                label: Text(l10n.modeIndependent),
+              ),
+              ButtonSegment(value: 'partner', label: Text(l10n.modePartner)),
+              ButtonSegment(value: 'group', label: Text(l10n.modeGroup)),
+            ],
+            selected: {_socialMode},
+            onSelectionChanged: (s) => setState(() => _socialMode = s.first),
+          ),
+        ],
         const SizedBox(height: 24),
         Text(
           l10n.onboardingMemorizedCount(_memorizedSurahIds.length),
