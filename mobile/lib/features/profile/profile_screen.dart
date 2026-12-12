@@ -42,9 +42,18 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      user.email,
+                      user.isOfflineGuest ? 'Offline Mode' : user.email,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
+                    if (user.isOfflineGuest) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Companion and Ustaz features are unavailable in offline mode.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppColors.inkMuted,
+                            ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Chip(
                       backgroundColor: AppColors.warmSandLight,
@@ -360,7 +369,11 @@ class ProfileScreen extends ConsumerWidget {
             onPressed: () {
               ref.read(authControllerProvider.notifier).logout();
             },
-            child: Text(l10n.logoutButton),
+            child: Text(
+              user?.isOfflineGuest == true
+                  ? 'Sign In / Create Account'
+                  : l10n.logoutButton,
+            ),
           ),
         ],
       ),

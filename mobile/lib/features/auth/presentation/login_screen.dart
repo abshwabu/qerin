@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/language_selector.dart';
 import 'auth_controller.dart';
+import 'offline_mode_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -147,7 +148,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             )
                           : Text(l10n.loginButton),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
+                    ContinueOfflineButton(disabled: isLoading),
+                    const SizedBox(height: 20),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

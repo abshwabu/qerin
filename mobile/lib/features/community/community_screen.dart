@@ -4,6 +4,7 @@ import 'package:hifz_companion/l10n/app_localizations.dart';
 
 import '../../core/localization/l10n_helpers.dart';
 import '../../core/theme/app_colors.dart';
+import '../auth/presentation/auth_controller.dart';
 import 'data/community_repository.dart';
 
 class CommunityScreen extends ConsumerStatefulWidget {
@@ -67,6 +68,53 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final user = ref.watch(authControllerProvider).valueOrNull;
+
+    if (user?.isOfflineGuest == true) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.navCommunity)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_rounded,
+                      size: 44,
+                      color: AppColors.deepForest,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Companion & Ustaz Require an Account',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'You are currently using Offline Mode. To connect with an accountability companion or an Ustaz, please sign in or create a free account.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: () {
+                        ref.read(authControllerProvider.notifier).logout();
+                      },
+                      child: const Text('Sign In / Create Account'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navCommunity)),

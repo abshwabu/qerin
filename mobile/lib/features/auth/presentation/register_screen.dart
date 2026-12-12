@@ -7,6 +7,7 @@ import '../../../core/localization/locale_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/language_selector.dart';
 import 'auth_controller.dart';
+import 'offline_mode_button.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -176,6 +177,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             )
                           : Text(l10n.registerButton),
                     ),
+                    const SizedBox(height: 12),
+                    ContinueOfflineButton(disabled: isLoading),
                     const SizedBox(height: 20),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,

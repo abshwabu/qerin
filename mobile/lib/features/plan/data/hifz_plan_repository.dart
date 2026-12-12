@@ -16,6 +16,33 @@ class HifzPlanRepository {
 
   static const _cacheKey = 'cached_hifz_plan_json';
 
+  static const List<int> _defaultPathwayNumbers = [
+    112, 113, 114, 108, 103, 106, 109, 107, 105, 104, 102, 101,
+    111, 110, 100, 99, 98, 97, 96, 95, 94, 93, 92, 91, 90, 89, 88, 87, 86,
+    85, 84, 83, 82, 81, 80, 79, 78,
+  ];
+
+  Future<bool> _isOfflineGuest() async {
+    return (await _db.getPreference('offline_mode')) == 'true';
+  }
+
+  List<int> _buildOfflinePathway(
+    List<int> memorizedSurahIds,
+    int? startingSurahId,
+  ) {
+    final ordered = <int>[];
+    if (startingSurahId != null) {
+      for (var n = startingSurahId; n <= 114; n++) {
+        ordered.add(n);
+      }
+    }
+    for (final n in _defaultPathwayNumbers) {
+      if (!ordered.contains(n)) ordered.add(n);
+    }
+    final memSet = memorizedSurahIds.toSet();
+    return ordered.where((id) => !memSet.contains(id)).toList();
+  }
+
   Future<(UserModel, HifzPlanModel)> submitOnboarding({
     required String level,
     required bool hasTeacher,
@@ -28,6 +55,53 @@ class HifzPlanRepository {
     required String revisionPreference,
     int? startingSurahId,
   }) async {
+    if (await _isOfflineGuest()) {
+      final rawUser = await _db.getPreference('cached_user_json');
+      final existingUser = (rawUser != null && rawUser.isNotEmpty)
+          ? UserModel.fromJson(jsonDecode(rawUser) as Map<String, dynamic>)
+          : const UserModel(
+              id: 0,
+              name: 'Offline Learner',
+              email: '',
+              preferredLanguage: 'en',
+              dailyGoalMinutes: 15,
+              isOfflineGuest: true,
+            );
+      final updatedUser = existingUser.copyWith(
+        level: level,
+        dailyGoalMinutes: dailyMinutes,
+        onboardingCompletedAt: DateTime.now(),
+        isOfflineGuest: true,
+      );
+      final pathway = _buildOfflinePathway(memorizedSurahIds, startingSurahId);
+      final planJson = {
+        'id': 0,
+        'level': level,
+        'has_teacher': false,
+        'social_mode': 'independent',
+        'daily_minutes': dailyMinutes,
+        'daily_lines': dailyLines,
+        'session_time': sessionTime,
+        'custom_session_time': customSessionTime,
+        'revision_preference': revisionPreference,
+        'starting_surah_id': startingSurahId ?? (pathway.isNotEmpty ? pathway.first : 112),
+        'pathway_surah_ids': pathway,
+      };
+      final plan = HifzPlanModel.fromJson(
+        planJson,
+        memorizedCount: memorizedSurahIds.length,
+      );
+      await _db.setPreference(
+        _cacheKey,
+        jsonEncode({
+          'data': planJson,
+          'memorized_count': memorizedSurahIds.length,
+        }),
+      );
+      await _db.setPreference('cached_user_json', jsonEncode(updatedUser.toJson()));
+      return (updatedUser, plan);
+    }
+
     final response = await _dio.post<Map<String, dynamic>>(
       '/onboarding',
       data: {
@@ -63,6 +137,18 @@ class HifzPlanRepository {
   }
 
   Future<HifzPlanModel?> fetchActivePlan() async {
+    if (await _isOfflineGuest()) {
+      final cachedRaw = await _db.getPreference(_cacheKey);
+      if (cachedRaw != null && cachedRaw.isNotEmpty) {
+        final body = jsonDecode(cachedRaw) as Map<String, dynamic>;
+        return HifzPlanModel.fromJson(
+          body['data'] as Map<String, dynamic>,
+          memorizedCount: (body['memorized_count'] as num?)?.toInt() ?? 0,
+        );
+      }
+      return null;
+    }
+
     try {
       final response = await _dio.get<Map<String, dynamic>>('/hifz-plan');
       final body = response.data!;
@@ -99,6 +185,42 @@ class HifzPlanRepository {
     String? customSessionTime,
     String? revisionPreference,
   }) async {
+    if (await _isOfflineGuest()) {
+      final cachedRaw = await _db.getPreference(_cacheKey);
+      final decoded = (cachedRaw != null && cachedRaw.isNotEmpty)
+          ? jsonDecode(cachedRaw) as Map<String, dynamic>
+          : <String, dynamic>{};
+      final data = Map<String, dynamic>.from(
+        (decoded['data'] as Map<String, dynamic>?) ??
+            {
+              'id': 0,
+              'level': 'beginner',
+              'has_teacher': false,
+              'social_mode': 'independent',
+              'daily_minutes': 15,
+              'daily_lines': 3,
+              'session_time': 'fajr',
+              'revision_preference': 'balanced',
+              'pathway_surah_ids': _defaultPathwayNumbers,
+            },
+      );
+      if (dailyMinutes != null) data['daily_minutes'] = dailyMinutes;
+      if (dailyLines != null) data['daily_lines'] = dailyLines;
+      if (sessionTime != null) data['session_time'] = sessionTime;
+      if (customSessionTime != null) {
+        data['custom_session_time'] = customSessionTime;
+      }
+      if (revisionPreference != null) {
+        data['revision_preference'] = revisionPreference;
+      }
+      final memorizedCount = (decoded['memorized_count'] as num?)?.toInt() ?? 0;
+      await _db.setPreference(
+        _cacheKey,
+        jsonEncode({'data': data, 'memorized_count': memorizedCount}),
+      );
+      return HifzPlanModel.fromJson(data, memorizedCount: memorizedCount);
+    }
+
     final response = await _dio.patch<Map<String, dynamic>>(
       '/hifz-plan',
       data: {

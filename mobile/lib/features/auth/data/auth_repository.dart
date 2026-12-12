@@ -32,6 +32,23 @@ class AuthRepository {
   Future<UserModel?> restoreSession() async {
     final token = await _storage.read(key: 'auth_token');
     if (token == null || token.isEmpty) {
+      final isOffline = await _db.getPreference('offline_mode');
+      if (isOffline == 'true') {
+        final rawJson = await _db.getPreference('cached_user_json');
+        if (rawJson != null && rawJson.isNotEmpty) {
+          return UserModel.fromJson(
+            jsonDecode(rawJson) as Map<String, dynamic>,
+          );
+        }
+        return const UserModel(
+          id: 0,
+          name: 'Offline Learner',
+          email: '',
+          preferredLanguage: 'en',
+          dailyGoalMinutes: 15,
+          isOfflineGuest: true,
+        );
+      }
       return null;
     }
 
@@ -143,13 +160,35 @@ class AuthRepository {
     }
   }
 
+  Future<UserModel> enterOfflineMode({
+    required String preferredLanguage,
+    int dailyGoalMinutes = 15,
+  }) async {
+    await _storage.delete(key: 'auth_token');
+    await _db.setPreference('offline_mode', 'true');
+    final guest = UserModel(
+      id: 0,
+      name: 'Offline Learner',
+      email: '',
+      preferredLanguage: preferredLanguage,
+      dailyGoalMinutes: dailyGoalMinutes,
+      isOfflineGuest: true,
+    );
+    await _cacheUser(guest);
+    return guest;
+  }
+
   Future<void> logout() async {
+    final isOffline = await _db.getPreference('offline_mode') == 'true';
     try {
-      await _dio.post<void>('/auth/logout');
+      if (!isOffline) {
+        await _dio.post<void>('/auth/logout');
+      }
     } on DioException {
       // Clear local credentials even if offline.
     } finally {
       await _storage.delete(key: 'auth_token');
+      await _db.setPreference('offline_mode', '');
       await _db.clearCachedUserProfiles();
       await _db.setPreference('cached_user_json', '');
       await _db.setPreference('cached_hifz_plan_json', '');
@@ -166,6 +205,7 @@ class AuthRepository {
     final userJson = payload['user'] as Map<String, dynamic>;
     final user = UserModel.fromJson(userJson);
 
+    await _db.setPreference('offline_mode', '');
     await _storage.write(key: 'auth_token', value: token);
     await cacheUser(user);
     return user;

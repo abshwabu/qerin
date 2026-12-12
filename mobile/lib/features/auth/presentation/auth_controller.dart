@@ -53,10 +53,26 @@ class AuthController extends AsyncNotifier<UserModel?> {
     });
   }
 
+  Future<void> continueOffline() async {
+    final lang = ref.read(localeControllerProvider).languageCode;
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      return ref.read(authRepositoryProvider).enterOfflineMode(
+            preferredLanguage: lang,
+          );
+    });
+  }
+
   Future<void> updatePreferredLanguage(String code) async {
     await ref.read(localeControllerProvider.notifier).setLocaleCode(code);
     final current = state.valueOrNull;
     if (current == null) return;
+    if (current.isOfflineGuest) {
+      final updated = current.copyWith(preferredLanguage: code);
+      state = AsyncData(updated);
+      await ref.read(authRepositoryProvider).cacheUser(updated);
+      return;
+    }
 
     try {
       final updated = await ref
