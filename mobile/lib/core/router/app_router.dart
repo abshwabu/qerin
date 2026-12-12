@@ -88,6 +88,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/salah',
         builder: (context, state) => const SalahRevisionScreen(),
       ),
+      GoRoute(
+        path: '/hifz/surah/:id',
+        builder: (context, state) {
+          final id = int.parse(state.pathParameters['id']!);
+          final start = int.tryParse(
+            state.uri.queryParameters['start'] ?? '',
+          );
+          final end = int.tryParse(
+            state.uri.queryParameters['end'] ?? '',
+          );
+          final lineRef = state.uri.queryParameters['lineRef'];
+          final page = int.tryParse(
+            state.uri.queryParameters['page'] ?? '',
+          );
+          return SurahReaderScreen(
+            surahNumber: id,
+            startAyah: start,
+            endAyah: end,
+            lineReference: lineRef,
+            initialPage: page,
+          );
+        },
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return MainShell(navigationShell: navigationShell);
@@ -106,31 +129,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/hifz',
                 builder: (context, state) => const HifzScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'surah/:id',
-                    builder: (context, state) {
-                      final id = int.parse(state.pathParameters['id']!);
-                      final start = int.tryParse(
-                        state.uri.queryParameters['start'] ?? '',
-                      );
-                      final end = int.tryParse(
-                        state.uri.queryParameters['end'] ?? '',
-                      );
-                      final lineRef = state.uri.queryParameters['lineRef'];
-                      final page = int.tryParse(
-                        state.uri.queryParameters['page'] ?? '',
-                      );
-                      return SurahReaderScreen(
-                        surahNumber: id,
-                        startAyah: start,
-                        endAyah: end,
-                        lineReference: lineRef,
-                        initialPage: page,
-                      );
-                    },
-                  ),
-                ],
               ),
             ],
           ),
