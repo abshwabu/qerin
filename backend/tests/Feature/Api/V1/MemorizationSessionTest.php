@@ -221,10 +221,49 @@ it('calculates daily commitment strictly by Medina Mushaf line numbers matching 
         'completed_at' => now()->subDay()->toIso8601String(),
     ])->assertCreated();
 
-    // Next day must pick up at Page 2, Line 8 (remaining line on Page 2, even though ayah 2:5 started on line 7).
+    // Next day: Ayah 2:5 was cut between Line 7 and Line 8, so Line 7 carries over as +1 -> Lines 7–8.
+    $day2 = $this->getJson('/api/v1/sessions/today')
+        ->assertOk()
+        ->assertJsonPath('surah.number', 2)
+        ->assertJsonPath('line_reference', 'Page 2, Lines 7–8')
+        ->assertJsonPath('line_count', 2);
+
+    // Complete Day 2 (Page 2, Lines 7–8) dated 2 days ago, then test Page 3 (15-line page).
+    $this->postJson('/api/v1/sessions/complete', [
+        'client_session_id' => 'sess-5lines-day2',
+        'surah_id' => $baqarah->id,
+        'start_ayah' => $day2->json('start_ayah'),
+        'end_ayah' => $day2->json('end_ayah'),
+        'line_reference' => 'Page 2, Lines 7–8',
+        'confirmed_attempted' => true,
+        'confirmed_self_tested' => true,
+        'recall_quality' => 'strong',
+        'completed_at' => now()->subDays(2)->toIso8601String(),
+    ])->assertCreated();
+
+    // Page 3, Day 3: exact 5 lines -> Lines 1–5 (Ayah 2:9 is cut between Line 5 and Line 6).
+    $day3 = $this->getJson('/api/v1/sessions/today')
+        ->assertOk()
+        ->assertJsonPath('surah.number', 2)
+        ->assertJsonPath('line_reference', 'Page 3, Lines 1–5')
+        ->assertJsonPath('line_count', 5);
+
+    $this->postJson('/api/v1/sessions/complete', [
+        'client_session_id' => 'sess-5lines-day3',
+        'surah_id' => $baqarah->id,
+        'start_ayah' => $day3->json('start_ayah'),
+        'end_ayah' => $day3->json('end_ayah'),
+        'line_reference' => 'Page 3, Lines 1–5',
+        'confirmed_attempted' => true,
+        'confirmed_self_tested' => true,
+        'recall_quality' => 'strong',
+        'completed_at' => now()->subDays(3)->toIso8601String(),
+    ])->assertCreated();
+
+    // Page 3, Day 4: Ayah 2:9 was cut on Line 5, so Line 5 appears as +1 -> Lines 5–10 (5 + 1 = 6 lines).
     $this->getJson('/api/v1/sessions/today')
         ->assertOk()
         ->assertJsonPath('surah.number', 2)
-        ->assertJsonPath('line_reference', 'Page 2, Line 8')
-        ->assertJsonPath('line_count', 1);
+        ->assertJsonPath('line_reference', 'Page 3, Lines 5–10')
+        ->assertJsonPath('line_count', 6);
 });

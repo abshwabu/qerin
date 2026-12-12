@@ -193,11 +193,26 @@ class MemorizationSessionController extends Controller
                 continue;
             }
 
-            $firstPage = $uncovered->first()->page_number;
+            $firstUncovered = $uncovered->first();
+            $firstPage = $firstUncovered->page_number;
             $slice = $uncovered
                 ->takeWhile(fn (MushafLine $l) => $l->page_number === $firstPage)
                 ->take($targetLines)
                 ->values();
+
+            // If the previous session's last line on this page cut an ayah in half
+            // (same ayah continues onto today's first uncovered line), include that
+            // previous line as +1 so the user gets the full ayah plus their chosen line count.
+            $firstUncoveredIdx = $mushafLines->search(
+                fn (MushafLine $l) => $l->id === $firstUncovered->id
+            );
+            if ($firstUncoveredIdx !== false && $firstUncoveredIdx > 0) {
+                $prevLine = $mushafLines[$firstUncoveredIdx - 1];
+                if ($prevLine->page_number === $firstPage
+                    && $prevLine->end_ayah_number === $firstUncovered->start_ayah_number) {
+                    $slice = collect([$prevLine])->merge($slice)->values();
+                }
+            }
 
             $startLineNum = $slice->first()->line_number;
             $endLineNum = $slice->last()->line_number;
