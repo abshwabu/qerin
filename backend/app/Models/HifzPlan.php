@@ -17,6 +17,8 @@ class HifzPlan extends Model
         'social_mode',
         'daily_minutes',
         'daily_lines',
+        'is_revision_only',
+        'daily_pages',
         'session_time',
         'custom_session_time',
         'revision_preference',
@@ -31,6 +33,8 @@ class HifzPlan extends Model
             'has_teacher' => 'boolean',
             'daily_minutes' => 'integer',
             'daily_lines' => 'integer',
+            'is_revision_only' => 'boolean',
+            'daily_pages' => 'integer',
             'pathway_surah_ids' => 'array',
             'is_active' => 'boolean',
         ];

@@ -70,6 +70,12 @@ class HifzPlanGenerator
                 ->where('is_active', true)
                 ->update(['is_active' => false]);
 
+            $isRevisionOnly = (bool) ($data['is_revision_only'] ?? false)
+                || count($memorizedSurahIds) >= 114;
+            $dailyPages = $isRevisionOnly
+                ? max(1, (int) ($data['daily_pages'] ?? 5))
+                : (isset($data['daily_pages']) ? (int) $data['daily_pages'] : null);
+
             $plan = HifzPlan::create([
                 'user_id' => $user->id,
                 'level' => $data['level'],
@@ -77,11 +83,13 @@ class HifzPlanGenerator
                 'social_mode' => $data['social_mode'] ?? 'independent',
                 'daily_minutes' => (int) ($data['daily_minutes'] ?? 15),
                 'daily_lines' => (int) ($data['daily_lines'] ?? 3),
+                'is_revision_only' => $isRevisionOnly,
+                'daily_pages' => $dailyPages,
                 'session_time' => $data['session_time'] ?? 'fajr',
                 'custom_session_time' => $data['custom_session_time'] ?? null,
                 'revision_preference' => $revisionPreference,
-                'starting_surah_id' => $startingSurahId ?? ($pathwayIds[0] ?? null),
-                'pathway_surah_ids' => $pathwayIds,
+                'starting_surah_id' => $isRevisionOnly ? null : ($startingSurahId ?? ($pathwayIds[0] ?? null)),
+                'pathway_surah_ids' => $isRevisionOnly ? [] : $pathwayIds,
                 'is_active' => true,
             ]);
 

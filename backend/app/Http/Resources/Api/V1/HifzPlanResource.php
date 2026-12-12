@@ -23,6 +23,8 @@ class HifzPlanResource extends JsonResource
             'social_mode' => $this->social_mode,
             'daily_minutes' => $this->daily_minutes,
             'daily_lines' => $this->daily_lines,
+            'is_revision_only' => (bool) $this->is_revision_only,
+            'daily_pages' => $this->daily_pages,
             'session_time' => $this->session_time,
             'custom_session_time' => $this->custom_session_time,
             'revision_preference' => $this->revision_preference,

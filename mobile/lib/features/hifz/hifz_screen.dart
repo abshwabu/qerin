@@ -121,6 +121,9 @@ class HifzScreen extends ConsumerWidget {
     final db = ref.watch(quranDatabaseProvider);
     final completedToday =
         ref.watch(todayCommitmentCompletedProvider).valueOrNull ?? false;
+    final isRevisionOnly =
+        ref.watch(hifzPlanControllerProvider).valueOrNull?.isRevisionOnly ??
+            false;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navHifz)),
@@ -137,7 +140,7 @@ class HifzScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              if (!completedToday && suggested != null) ...[
+              if (!isRevisionOnly && !completedToday && suggested != null) ...[
                 InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () {

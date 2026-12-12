@@ -22,6 +22,8 @@ class HifzPlanController extends AsyncNotifier<HifzPlanModel?> {
     required List<int> memorizedSurahIds,
     required int dailyMinutes,
     required int dailyLines,
+    bool isRevisionOnly = false,
+    int? dailyPages,
     required String sessionTime,
     String? customSessionTime,
     required String revisionPreference,
@@ -35,6 +37,8 @@ class HifzPlanController extends AsyncNotifier<HifzPlanModel?> {
           memorizedSurahIds: memorizedSurahIds,
           dailyMinutes: dailyMinutes,
           dailyLines: dailyLines,
+          isRevisionOnly: isRevisionOnly,
+          dailyPages: dailyPages,
           sessionTime: sessionTime,
           customSessionTime: customSessionTime,
           revisionPreference: revisionPreference,
@@ -48,6 +52,7 @@ class HifzPlanController extends AsyncNotifier<HifzPlanModel?> {
   Future<void> updateCommitment({
     int? dailyMinutes,
     int? dailyLines,
+    int? dailyPages,
     String? sessionTime,
     String? customSessionTime,
     String? revisionPreference,
@@ -55,6 +60,7 @@ class HifzPlanController extends AsyncNotifier<HifzPlanModel?> {
     final updated = await ref.read(hifzPlanRepositoryProvider).updateCommitment(
           dailyMinutes: dailyMinutes,
           dailyLines: dailyLines,
+          dailyPages: dailyPages,
           sessionTime: sessionTime,
           customSessionTime: customSessionTime,
           revisionPreference: revisionPreference,

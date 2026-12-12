@@ -195,7 +195,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
             ),
           ],
-          if (!completedToday) ...[
+          if (plan?.isRevisionOnly == true) ...[
+            const SizedBox(height: 28),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppColors.deepForest,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Daily Revision Commitment',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: AppColors.warmSand,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${plan!.dailyPages ?? 5} pages/day · ${plan.dailyMinutes} min · ${_localizedSessionTime(l10n, plan.sessionTime)}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.offWhite.withValues(alpha: 0.85),
+                        ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا',
+                    textDirection: TextDirection.rtl,
+                    style: AppTheme.quranTextStyle(
+                      fontSize: 24,
+                      color: AppColors.offWhite,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.warmSand,
+                      foregroundColor: AppColors.deepForest,
+                    ),
+                    onPressed: () => context.push('/revisions'),
+                    child: const Text('Start Daily Revision'),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (!completedToday) ...[
             const SizedBox(height: 28),
             Container(
               padding: const EdgeInsets.all(24),
@@ -247,28 +292,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
             ),
           ],
-          const SizedBox(height: 24),
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.all(20),
-              onTap: () => context.push('/revisions'),
-              title: Text(
-                l10n.revisionCardTitle,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              subtitle: Text(
-                plan != null && timeSplit != null
-                    ? '${timeSplit.revisionMinutes} min · ${l10n.revisionCardSubtitle(plan.memorizedCount, _localizedPreference(l10n, plan.revisionPreference))}'
-                    : l10n.homePlaceholderDesc,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              trailing: const Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 16,
-                color: AppColors.deepForest,
+          if (plan?.isRevisionOnly != true) ...[
+            const SizedBox(height: 24),
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(20),
+                onTap: () => context.push('/revisions'),
+                title: Text(
+                  l10n.revisionCardTitle,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                subtitle: Text(
+                  plan != null && timeSplit != null
+                      ? '${timeSplit.revisionMinutes} min · ${l10n.revisionCardSubtitle(plan.memorizedCount, _localizedPreference(l10n, plan.revisionPreference))}'
+                      : l10n.homePlaceholderDesc,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 16,
+                  color: AppColors.deepForest,
+                ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: 14),
           Card(
             child: ListTile(

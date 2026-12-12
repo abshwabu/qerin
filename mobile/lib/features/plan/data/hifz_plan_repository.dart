@@ -50,11 +50,19 @@ class HifzPlanRepository {
     required List<int> memorizedSurahIds,
     required int dailyMinutes,
     required int dailyLines,
+    bool isRevisionOnly = false,
+    int? dailyPages,
     required String sessionTime,
     String? customSessionTime,
     required String revisionPreference,
     int? startingSurahId,
   }) async {
+    final effectiveRevisionOnly =
+        isRevisionOnly || memorizedSurahIds.length >= 114;
+    final effectiveDailyPages = effectiveRevisionOnly
+        ? (dailyPages ?? 5).clamp(1, 60)
+        : dailyPages;
+
     if (await _isOfflineGuest()) {
       final rawUser = await _db.getPreference('cached_user_json');
       final existingUser = (rawUser != null && rawUser.isNotEmpty)
@@ -73,7 +81,9 @@ class HifzPlanRepository {
         onboardingCompletedAt: DateTime.now(),
         isOfflineGuest: true,
       );
-      final pathway = _buildOfflinePathway(memorizedSurahIds, startingSurahId);
+      final pathway = effectiveRevisionOnly
+          ? const <int>[]
+          : _buildOfflinePathway(memorizedSurahIds, startingSurahId);
       final planJson = {
         'id': 0,
         'level': level,
@@ -81,10 +91,14 @@ class HifzPlanRepository {
         'social_mode': 'independent',
         'daily_minutes': dailyMinutes,
         'daily_lines': dailyLines,
+        'is_revision_only': effectiveRevisionOnly,
+        'daily_pages': effectiveDailyPages,
         'session_time': sessionTime,
         'custom_session_time': customSessionTime,
         'revision_preference': revisionPreference,
-        'starting_surah_id': startingSurahId ?? (pathway.isNotEmpty ? pathway.first : 112),
+        'starting_surah_id': effectiveRevisionOnly
+            ? null
+            : (startingSurahId ?? (pathway.isNotEmpty ? pathway.first : 112)),
         'pathway_surah_ids': pathway,
       };
       final plan = HifzPlanModel.fromJson(
@@ -111,11 +125,14 @@ class HifzPlanRepository {
         'memorized_surah_ids': memorizedSurahIds,
         'daily_minutes': dailyMinutes,
         'daily_lines': dailyLines,
+        'is_revision_only': effectiveRevisionOnly,
+        if (effectiveDailyPages != null) 'daily_pages': effectiveDailyPages,
         'session_time': sessionTime,
         if (customSessionTime != null && customSessionTime.isNotEmpty)
           'custom_session_time': customSessionTime,
         'revision_preference': revisionPreference,
-        if (startingSurahId != null) 'starting_surah_id': startingSurahId,
+        if (!effectiveRevisionOnly && startingSurahId != null)
+          'starting_surah_id': startingSurahId,
       },
     );
 
@@ -181,6 +198,7 @@ class HifzPlanRepository {
   Future<HifzPlanModel> updateCommitment({
     int? dailyMinutes,
     int? dailyLines,
+    int? dailyPages,
     String? sessionTime,
     String? customSessionTime,
     String? revisionPreference,
@@ -199,6 +217,8 @@ class HifzPlanRepository {
               'social_mode': 'independent',
               'daily_minutes': 15,
               'daily_lines': 3,
+              'is_revision_only': false,
+              'daily_pages': null,
               'session_time': 'fajr',
               'revision_preference': 'balanced',
               'pathway_surah_ids': _defaultPathwayNumbers,
@@ -206,6 +226,7 @@ class HifzPlanRepository {
       );
       if (dailyMinutes != null) data['daily_minutes'] = dailyMinutes;
       if (dailyLines != null) data['daily_lines'] = dailyLines;
+      if (dailyPages != null) data['daily_pages'] = dailyPages;
       if (sessionTime != null) data['session_time'] = sessionTime;
       if (customSessionTime != null) {
         data['custom_session_time'] = customSessionTime;
@@ -226,6 +247,7 @@ class HifzPlanRepository {
       data: {
         if (dailyMinutes != null) 'daily_minutes': dailyMinutes,
         if (dailyLines != null) 'daily_lines': dailyLines,
+        if (dailyPages != null) 'daily_pages': dailyPages,
         if (sessionTime != null) 'session_time': sessionTime,
         if (customSessionTime != null) 'custom_session_time': customSessionTime,
         if (revisionPreference != null)

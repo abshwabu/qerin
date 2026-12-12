@@ -82,55 +82,99 @@ class ProfileScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l10n.dailyTimeLabel),
-                    const SizedBox(height: 8),
-                    SegmentedButton<int>(
-                      segments: [
-                        ButtonSegment(
-                          value: 10,
-                          label: Text(l10n.minutesShort(10)),
-                        ),
-                        ButtonSegment(
-                          value: 15,
-                          label: Text(l10n.minutesShort(15)),
-                        ),
-                        ButtonSegment(
-                          value: 20,
-                          label: Text(l10n.minutesShort(20)),
-                        ),
-                      ],
-                      selected: {plan.dailyMinutes},
-                      onSelectionChanged: (s) {
-                        ref
-                            .read(hifzPlanControllerProvider.notifier)
-                            .updateCommitment(dailyMinutes: s.first);
-                      },
+                    Text(
+                      plan.isRevisionOnly
+                          ? '${l10n.dailyTimeLabel} (${plan.dailyMinutes} min)'
+                          : l10n.dailyTimeLabel,
                     ),
+                    const SizedBox(height: 8),
+                    if (plan.isRevisionOnly ||
+                        ![10, 15, 20].contains(plan.dailyMinutes))
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final mins in const [15, 30, 45, 60])
+                            ChoiceChip(
+                              label: Text(l10n.minutesShort(mins)),
+                              selected: plan.dailyMinutes == mins,
+                              onSelected: (_) {
+                                ref
+                                    .read(hifzPlanControllerProvider.notifier)
+                                    .updateCommitment(dailyMinutes: mins);
+                              },
+                            ),
+                        ],
+                      )
+                    else
+                      SegmentedButton<int>(
+                        segments: [
+                          ButtonSegment(
+                            value: 10,
+                            label: Text(l10n.minutesShort(10)),
+                          ),
+                          ButtonSegment(
+                            value: 15,
+                            label: Text(l10n.minutesShort(15)),
+                          ),
+                          ButtonSegment(
+                            value: 20,
+                            label: Text(l10n.minutesShort(20)),
+                          ),
+                        ],
+                        selected: {plan.dailyMinutes},
+                        onSelectionChanged: (s) {
+                          ref
+                              .read(hifzPlanControllerProvider.notifier)
+                              .updateCommitment(dailyMinutes: s.first);
+                        },
+                      ),
                     const SizedBox(height: 16),
-                    Text(l10n.dailyLinesLabel),
-                    const SizedBox(height: 8),
-                    SegmentedButton<int>(
-                      segments: [
-                        ButtonSegment(
-                          value: 3,
-                          label: Text(l10n.linesShort(3)),
-                        ),
-                        ButtonSegment(
-                          value: 4,
-                          label: Text(l10n.linesShort(4)),
-                        ),
-                        ButtonSegment(
-                          value: 5,
-                          label: Text(l10n.linesShort(5)),
-                        ),
-                      ],
-                      selected: {plan.dailyLines},
-                      onSelectionChanged: (s) {
-                        ref
-                            .read(hifzPlanControllerProvider.notifier)
-                            .updateCommitment(dailyLines: s.first);
-                      },
-                    ),
+                    if (plan.isRevisionOnly) ...[
+                      Text('Daily Revision Target (${plan.dailyPages ?? 5} pages/day)'),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final pages in const [2, 5, 10, 20])
+                            ChoiceChip(
+                              label: Text(pages == 20 ? '20 pages (1 Juz)' : '$pages pages'),
+                              selected: (plan.dailyPages ?? 5) == pages,
+                              onSelected: (_) {
+                                ref
+                                    .read(hifzPlanControllerProvider.notifier)
+                                    .updateCommitment(dailyPages: pages);
+                              },
+                            ),
+                        ],
+                      ),
+                    ] else ...[
+                      Text(l10n.dailyLinesLabel),
+                      const SizedBox(height: 8),
+                      SegmentedButton<int>(
+                        segments: [
+                          ButtonSegment(
+                            value: 3,
+                            label: Text(l10n.linesShort(3)),
+                          ),
+                          ButtonSegment(
+                            value: 4,
+                            label: Text(l10n.linesShort(4)),
+                          ),
+                          ButtonSegment(
+                            value: 5,
+                            label: Text(l10n.linesShort(5)),
+                          ),
+                        ],
+                        selected: {plan.dailyLines},
+                        onSelectionChanged: (s) {
+                          ref
+                              .read(hifzPlanControllerProvider.notifier)
+                              .updateCommitment(dailyLines: s.first);
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     Text(l10n.revisionPreferenceLabel),
                     const SizedBox(height: 8),

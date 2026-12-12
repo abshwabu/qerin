@@ -30,8 +30,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   int _dailyMinutes = 15;
   int _dailyLines = 3;
+  int _dailyPages = 5;
   String _sessionTime = 'fajr';
   final _customTimeController = TextEditingController();
+  final _customPagesController = TextEditingController(text: '5');
+  final _customMinutesController = TextEditingController(text: '30');
   String _revisionPreference = 'balanced';
 
   int? _startingSurahId;
@@ -46,11 +49,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   void dispose() {
     _customTimeController.dispose();
+    _customPagesController.dispose();
+    _customMinutesController.dispose();
     _surahListController.dispose();
     super.dispose();
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish({required bool isRevisionOnly}) async {
     setState(() {
       _submitting = true;
       _error = null;
@@ -63,11 +68,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             memorizedSurahIds: _memorizedSurahIds.toList(),
             dailyMinutes: _dailyMinutes,
             dailyLines: _dailyLines,
+            isRevisionOnly: isRevisionOnly,
+            dailyPages: isRevisionOnly ? _dailyPages : null,
             sessionTime: _sessionTime,
             customSessionTime:
                 _sessionTime == 'custom' ? _customTimeController.text.trim() : null,
             revisionPreference: _revisionPreference,
-            startingSurahId: _startingSurahId,
+            startingSurahId: isRevisionOnly ? null : _startingSurahId,
           );
     } catch (e) {
       if (mounted) {
@@ -108,6 +115,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           future: quranDb.getAllSurahs(),
           builder: (context, snapshot) {
             final surahs = snapshot.data ?? [];
+            final isRevisionOnly = surahs.isNotEmpty &&
+                _memorizedSurahIds.length >= surahs.length;
             return Column(
               children: [
                 LinearProgressIndicator(
@@ -128,8 +137,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     padding: const EdgeInsets.all(24),
                     child: switch (_step) {
                       0 => _buildAssessmentStep(context, l10n, surahs),
-                      1 => _buildCommitmentStep(context, l10n),
-                      _ => _buildPathwayStep(context, l10n, surahs),
+                      1 => _buildCommitmentStep(
+                          context,
+                          l10n,
+                          isRevisionOnly: isRevisionOnly,
+                        ),
+                      _ => _buildPathwayStep(
+                          context,
+                          l10n,
+                          surahs,
+                          isRevisionOnly: isRevisionOnly,
+                        ),
                     },
                   ),
                 ),
@@ -142,7 +160,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             if (_step < 2) {
                               setState(() => _step++);
                             } else {
-                              _finish();
+                              _finish(isRevisionOnly: isRevisionOnly);
                             }
                           },
                     child: _submitting
@@ -357,17 +375,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _buildCommitmentStep(BuildContext context, AppLocalizations l10n) {
+  Widget _buildCommitmentStep(
+    BuildContext context,
+    AppLocalizations l10n, {
+    required bool isRevisionOnly,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          l10n.onboardingCommitmentTitle,
+          isRevisionOnly
+              ? 'Your daily revision commitment'
+              : l10n.onboardingCommitmentTitle,
           style: Theme.of(context).textTheme.displayMedium,
         ),
         const SizedBox(height: 8),
         Text(
-          l10n.onboardingCommitmentSubtitle,
+          isRevisionOnly
+              ? 'Since you have memorized the whole Quran, your daily commitment is dedicated to revision (Muraja\'ah) rather than new Hifz.'
+              : l10n.onboardingCommitmentSubtitle,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 24),
@@ -376,30 +402,102 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 10),
-        SegmentedButton<int>(
-          segments: [
-            ButtonSegment(value: 10, label: Text(l10n.minutesShort(10))),
-            ButtonSegment(value: 15, label: Text(l10n.minutesShort(15))),
-            ButtonSegment(value: 20, label: Text(l10n.minutesShort(20))),
-          ],
-          selected: {_dailyMinutes},
-          onSelectionChanged: (s) => setState(() => _dailyMinutes = s.first),
-        ),
+        if (isRevisionOnly) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final mins in const [15, 30, 45, 60])
+                ChoiceChip(
+                  label: Text(l10n.minutesShort(mins)),
+                  selected: _dailyMinutes == mins,
+                  onSelected: (_) => setState(() {
+                    _dailyMinutes = mins;
+                    _customMinutesController.text = '$mins';
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('custom_daily_minutes_input'),
+            controller: _customMinutesController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Custom daily minutes (5–240)',
+              suffixText: 'min',
+            ),
+            onChanged: (v) {
+              final parsed = int.tryParse(v.trim());
+              if (parsed != null && parsed >= 5 && parsed <= 240) {
+                setState(() => _dailyMinutes = parsed);
+              }
+            },
+          ),
+        ] else
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: 10, label: Text(l10n.minutesShort(10))),
+              ButtonSegment(value: 15, label: Text(l10n.minutesShort(15))),
+              ButtonSegment(value: 20, label: Text(l10n.minutesShort(20))),
+            ],
+            selected: {_dailyMinutes},
+            onSelectionChanged: (s) => setState(() => _dailyMinutes = s.first),
+          ),
         const SizedBox(height: 20),
-        Text(
-          l10n.onboardingDailyTarget,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 10),
-        SegmentedButton<int>(
-          segments: [
-            ButtonSegment(value: 3, label: Text(l10n.linesShort(3))),
-            ButtonSegment(value: 4, label: Text(l10n.linesShort(4))),
-            ButtonSegment(value: 5, label: Text(l10n.linesShort(5))),
-          ],
-          selected: {_dailyLines},
-          onSelectionChanged: (s) => setState(() => _dailyLines = s.first),
-        ),
+        if (isRevisionOnly) ...[
+          Text(
+            'Daily revision target (pages)',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final pages in const [2, 5, 10, 20])
+                ChoiceChip(
+                  label: Text(pages == 20 ? '20 pages (1 Juz)' : '$pages pages'),
+                  selected: _dailyPages == pages,
+                  onSelected: (_) => setState(() {
+                    _dailyPages = pages;
+                    _customPagesController.text = '$pages';
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('custom_daily_pages_input'),
+            controller: _customPagesController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Custom daily pages (1–60)',
+              suffixText: 'pages',
+            ),
+            onChanged: (v) {
+              final parsed = int.tryParse(v.trim());
+              if (parsed != null && parsed >= 1 && parsed <= 60) {
+                setState(() => _dailyPages = parsed);
+              }
+            },
+          ),
+        ] else ...[
+          Text(
+            l10n.onboardingDailyTarget,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: 3, label: Text(l10n.linesShort(3))),
+              ButtonSegment(value: 4, label: Text(l10n.linesShort(4))),
+              ButtonSegment(value: 5, label: Text(l10n.linesShort(5))),
+            ],
+            selected: {_dailyLines},
+            onSelectionChanged: (s) => setState(() => _dailyLines = s.first),
+          ),
+        ],
         const SizedBox(height: 20),
         Text(
           l10n.onboardingSessionTime,
@@ -455,8 +553,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _buildPathwayStep(
     BuildContext context,
     AppLocalizations l10n,
-    List<QuranSurahRow> surahs,
-  ) {
+    List<QuranSurahRow> surahs, {
+    required bool isRevisionOnly,
+  }) {
     final byNumber = {for (final s in surahs) s.number: s};
     final suggested = _defaultPathwayNumbers
         .map((n) => byNumber[n])
@@ -468,37 +567,41 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          l10n.onboardingPathwayTitle,
+          isRevisionOnly ? 'Your revision plan' : l10n.onboardingPathwayTitle,
           style: Theme.of(context).textTheme.displayMedium,
         ),
         const SizedBox(height: 8),
         Text(
-          l10n.onboardingPathwaySubtitle,
+          isRevisionOnly
+              ? 'All 114 surahs are marked as memorized. Your daily commitment is focused completely on revision.'
+              : l10n.onboardingPathwaySubtitle,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 20),
-        DropdownButtonFormField<int?>(
-          initialValue: _startingSurahId,
-          decoration: InputDecoration(labelText: l10n.onboardingStartingSurah),
-          items: [
-            DropdownMenuItem<int?>(
-              value: null,
-              child: Text(l10n.onboardingUseDefaultPathway),
-            ),
-            ...surahs.map(
-              (s) => DropdownMenuItem<int?>(
-                value: s.id,
-                child: Text(
-                  isArabicLocale(context)
-                      ? '${s.number}. ${s.nameArabic}'
-                      : '${s.number}. ${s.nameTransliteration} (${s.nameArabic})',
+        if (!isRevisionOnly) ...[
+          DropdownButtonFormField<int?>(
+            initialValue: _startingSurahId,
+            decoration: InputDecoration(labelText: l10n.onboardingStartingSurah),
+            items: [
+              DropdownMenuItem<int?>(
+                value: null,
+                child: Text(l10n.onboardingUseDefaultPathway),
+              ),
+              ...surahs.map(
+                (s) => DropdownMenuItem<int?>(
+                  value: s.id,
+                  child: Text(
+                    isArabicLocale(context)
+                        ? '${s.number}. ${s.nameArabic}'
+                        : '${s.number}. ${s.nameTransliteration} (${s.nameArabic})',
+                  ),
                 ),
               ),
-            ),
-          ],
-          onChanged: (v) => setState(() => _startingSurahId = v),
-        ),
-        const SizedBox(height: 20),
+            ],
+            onChanged: (v) => setState(() => _startingSurahId = v),
+          ),
+          const SizedBox(height: 20),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -506,11 +609,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.onboardingPathwaySummary(
-                    _dailyLines,
-                    _dailyMinutes,
-                    _localizedPreference(l10n, _revisionPreference),
-                  ),
+                  isRevisionOnly
+                      ? '$_dailyPages pages/day · $_dailyMinutes min/day · ${_localizedPreference(l10n, _revisionPreference)} revision'
+                      : l10n.onboardingPathwaySummary(
+                          _dailyLines,
+                          _dailyMinutes,
+                          _localizedPreference(l10n, _revisionPreference),
+                        ),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: AppColors.deepForest,
                       ),
@@ -520,7 +625,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   l10n.onboardingMemorizedSummary(_memorizedSurahIds.length),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                if (suggested.isNotEmpty) ...[
+                if (!isRevisionOnly && suggested.isNotEmpty) ...[
                   const Divider(height: 24),
                   Text(
                     l10n.onboardingNextUp(

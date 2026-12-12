@@ -114,6 +114,14 @@ class RevisionEngine
         $plan = $user->activeHifzPlan()->first();
         $dailyMinutes = max(2, (int) ($plan?->daily_minutes ?? $user->daily_goal_minutes ?? 15));
 
+        if ($plan && $plan->is_revision_only) {
+            return [
+                'daily_minutes' => $dailyMinutes,
+                'hifz_minutes' => 0,
+                'revision_minutes' => $dailyMinutes,
+            ];
+        }
+
         return $this->timeSplit($dailyMinutes);
     }
 
