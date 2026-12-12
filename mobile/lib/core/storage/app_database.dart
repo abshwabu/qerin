@@ -180,6 +180,18 @@ class AppDatabase extends _$AppDatabase {
     return rows.isNotEmpty;
   }
 
+  Future<void> abandonActiveLocalSession(String clientSessionId) async {
+    await (update(localMemorizationSessions)
+          ..where((t) => t.clientSessionId.equals(clientSessionId)))
+        .write(
+      LocalMemorizationSessionsCompanion(
+        status: const Value('abandoned'),
+        deletedAt: Value(DateTime.now()),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
   Future<void> upsertLocalSession(
     LocalMemorizationSessionsCompanion entry,
   ) async {

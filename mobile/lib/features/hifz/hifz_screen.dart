@@ -11,6 +11,7 @@ import '../../core/storage/app_database.dart';
 import '../../core/storage/quran_database.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../plan/presentation/hifz_plan_controller.dart';
 import '../session/data/session_repository.dart';
 
 class _SuggestedTarget {
@@ -39,8 +40,16 @@ class HifzScreen extends ConsumerWidget {
       return (surahs, null);
     }
     try {
-      final resp =
-          await ref.read(dioProvider).get<Map<String, dynamic>>('/sessions/today');
+      final now = DateTime.now();
+      final dateKey =
+          '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final resp = await ref.read(dioProvider).get<Map<String, dynamic>>(
+        '/sessions/today',
+        queryParameters: {
+          'date': dateKey,
+          'tz_offset_minutes': now.timeZoneOffset.inMinutes,
+        },
+      );
       final body = resp.data;
       if (body != null &&
           (body['completed_today'] == true ||
@@ -86,7 +95,13 @@ class HifzScreen extends ConsumerWidget {
       );
     }
 
-    final portion = await db.suggestNextPortion();
+    final plan = ref.read(hifzPlanControllerProvider).valueOrNull;
+    final fallbackSurah =
+        (plan != null && plan.pathwaySurahIds.isNotEmpty)
+            ? plan.pathwaySurahIds.first
+            : 112;
+    final portion = await db.suggestNextPortion(surahId: fallbackSurah) ??
+        await db.suggestNextPortion(surahId: 112);
     return (
       surahs,
       portion != null

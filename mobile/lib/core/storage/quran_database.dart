@@ -207,11 +207,17 @@ class QuranDatabase extends _$QuranDatabase {
         .toList();
   }
 
-  Future<QuranPortionRow?> suggestNextPortion({int? afterSequenceOrder}) {
+  Future<QuranPortionRow?> suggestNextPortion({
+    int? afterSequenceOrder,
+    int? surahId,
+  }) {
     final query = select(portions)
       ..orderBy([(t) => OrderingTerm.asc(t.sequenceOrder)])
       ..limit(1);
 
+    if (surahId != null) {
+      query.where((t) => t.surahId.equals(surahId));
+    }
     if (afterSequenceOrder != null) {
       query.where((t) => t.sequenceOrder.isBiggerThanValue(afterSequenceOrder));
     }

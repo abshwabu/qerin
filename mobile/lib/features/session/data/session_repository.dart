@@ -83,45 +83,15 @@ class SessionRepository {
     await syncPendingSessions();
 
     final local = await _appDb.getActiveLocalSession();
-    if (local != null) {
-      final surah = await _quranDb.getSurahByNumber(local.surahId);
-      if (surah != null) {
-        final ayahs = await _quranDb.getAyahsForSurah(
-          surah.id,
-          startAyah: local.startAyah,
-          endAyah: local.endAyah,
-        );
-        final mushafSegments = await _quranDb.getCommitmentMushafSegments(
-          surahNumber: surah.number,
-          ayahs: ayahs,
-          lineReference: local.lineReference,
-        );
-        final resolvedLineRef =
-            _resolveLineReference(local.lineReference, mushafSegments);
-        final decoded = (jsonDecode(local.checklistJson) as Map<String, dynamic>)
-            .map((k, v) => MapEntry(int.parse(k), v == true));
-        return ActiveSessionData(
-          clientSessionId: local.clientSessionId,
-          surah: surah,
-          portionId: local.portionId,
-          startAyah: local.startAyah,
-          endAyah: local.endAyah,
-          lineReference: resolvedLineRef,
-          currentStep: local.currentStep,
-          checklist: decoded,
-          ayahs: ayahs,
-          mushafSegments: mushafSegments,
-          isResumed: true,
-        );
-      }
-    }
 
-    // Try fetching today's target from API; fallback offline to QuranDatabase.
-    int surahId = fallbackSurahId ?? 112;
-    int? portionId;
-    int startAyah = 1;
-    int endAyah = 4;
-    String? lineRef;
+    // Try fetching today's authoritative target from API first so stale local
+    // sessions (e.g. from an earlier offline fallback) never override today's plan.
+    int? apiSurahNumber;
+    int? apiPortionId;
+    int? apiStartAyah;
+    int? apiEndAyah;
+    String? apiLineRef;
+    var reachedBackend = false;
 
     try {
       final tzOffset = DateTime.now().timeZoneOffset.inMinutes;
@@ -132,27 +102,90 @@ class SessionRepository {
           'tz_offset_minutes': tzOffset,
         },
       );
+      reachedBackend = true;
       final body = resp.data!;
+      if (body['completed_today'] == true ||
+          body['mode'] == 'completed_today') {
+        if (local != null) {
+          await _appDb.abandonActiveLocalSession(local.clientSessionId);
+        }
+        return null;
+      }
       final surahJson = body['surah'] as Map<String, dynamic>?;
       if (surahJson != null) {
-        surahId = (surahJson['number'] as num).toInt();
-        portionId = (body['portion_id'] as num?)?.toInt();
-        startAyah = (body['start_ayah'] as num?)?.toInt() ?? 1;
-        endAyah = (body['end_ayah'] as num?)?.toInt() ?? 1;
-        lineRef = body['line_reference'] as String?;
+        apiSurahNumber = (surahJson['number'] as num).toInt();
+        apiPortionId = (body['portion_id'] as num?)?.toInt();
+        apiStartAyah = (body['start_ayah'] as num?)?.toInt() ?? 1;
+        apiEndAyah = (body['end_ayah'] as num?)?.toInt() ?? 1;
+        apiLineRef = body['line_reference'] as String?;
         await _appDb.setPreference(
           'cached_today_target_json',
           jsonEncode({
-            'surah_number': surahId,
-            'portion_id': portionId,
-            'start_ayah': startAyah,
-            'end_ayah': endAyah,
-            'line_reference': lineRef,
+            'surah_number': apiSurahNumber,
+            'portion_id': apiPortionId,
+            'start_ayah': apiStartAyah,
+            'end_ayah': apiEndAyah,
+            'line_reference': apiLineRef,
           }),
         );
       }
     } on DioException {
-      final cachedTarget = await _appDb.getPreference('cached_today_target_json');
+      // Offline or unreachable — fall back to local session, cached target, or pathway.
+    }
+
+    // Resume local in-progress session only if offline OR it matches today's backend target.
+    if (local != null) {
+      final matchesBackend = !reachedBackend ||
+          (apiSurahNumber != null &&
+              local.surahId == apiSurahNumber &&
+              local.startAyah == apiStartAyah &&
+              local.endAyah == apiEndAyah);
+      if (matchesBackend) {
+        final surah = await _quranDb.getSurahByNumber(local.surahId);
+        if (surah != null) {
+          final ayahs = await _quranDb.getAyahsForSurah(
+            surah.id,
+            startAyah: local.startAyah,
+            endAyah: local.endAyah,
+          );
+          final mushafSegments = await _quranDb.getCommitmentMushafSegments(
+            surahNumber: surah.number,
+            ayahs: ayahs,
+            lineReference: local.lineReference,
+          );
+          final resolvedLineRef =
+              _resolveLineReference(local.lineReference, mushafSegments);
+          final decoded =
+              (jsonDecode(local.checklistJson) as Map<String, dynamic>)
+                  .map((k, v) => MapEntry(int.parse(k), v == true));
+          return ActiveSessionData(
+            clientSessionId: local.clientSessionId,
+            surah: surah,
+            portionId: local.portionId,
+            startAyah: local.startAyah,
+            endAyah: local.endAyah,
+            lineReference: resolvedLineRef,
+            currentStep: local.currentStep,
+            checklist: decoded,
+            ayahs: ayahs,
+            mushafSegments: mushafSegments,
+            isResumed: true,
+          );
+        }
+      } else {
+        await _appDb.abandonActiveLocalSession(local.clientSessionId);
+      }
+    }
+
+    int surahId = apiSurahNumber ?? fallbackSurahId ?? 112;
+    int? portionId = apiPortionId;
+    int startAyah = apiStartAyah ?? 1;
+    int endAyah = apiEndAyah ?? 4;
+    String? lineRef = apiLineRef;
+
+    if (apiSurahNumber == null) {
+      final cachedTarget =
+          await _appDb.getPreference('cached_today_target_json');
       if (cachedTarget != null && cachedTarget.isNotEmpty) {
         final decoded = jsonDecode(cachedTarget) as Map<String, dynamic>;
         surahId = (decoded['surah_number'] as num?)?.toInt() ?? surahId;
@@ -161,7 +194,10 @@ class SessionRepository {
         endAyah = (decoded['end_ayah'] as num?)?.toInt() ?? 1;
         lineRef = decoded['line_reference'] as String?;
       } else {
-        final portion = await _quranDb.suggestNextPortion();
+        final targetSurah = fallbackSurahId ?? 112;
+        final portion =
+            await _quranDb.suggestNextPortion(surahId: targetSurah) ??
+                await _quranDb.suggestNextPortion(surahId: 112);
         if (portion != null) {
           surahId = portion.surahId;
           portionId = portion.id;
