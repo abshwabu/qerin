@@ -348,66 +348,68 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          Text(
-            l10n.notificationsTitle,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 10),
-          FutureBuilder<NotificationPrefsModel>(
-            future: ref
-                .read(communityRepositoryProvider)
-                .fetchNotificationPrefs(),
-            builder: (context, snapshot) {
-              final prefs = snapshot.data;
-              if (prefs == null) {
+          if (user?.isOfflineGuest != true) ...[
+            const SizedBox(height: 24),
+            Text(
+              l10n.notificationsTitle,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 10),
+            FutureBuilder<NotificationPrefsModel>(
+              future: ref
+                  .read(communityRepositoryProvider)
+                  .fetchNotificationPrefs(),
+              builder: (context, snapshot) {
+                final prefs = snapshot.data;
+                if (prefs == null) {
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(l10n.notificationsLoadHint),
+                    ),
+                  );
+                }
                 return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(l10n.notificationsLoadHint),
-                  ),
-                );
-              }
-              return Card(
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      title: Text(l10n.sessionReminderLabel),
-                      value: prefs.sessionReminderEnabled,
-                      onChanged: (v) => ref
-                          .read(communityRepositoryProvider)
-                          .updateNotificationPrefs(sessionReminderEnabled: v),
-                    ),
-                    SwitchListTile(
-                      title: Text(l10n.revisionReminderLabel),
-                      value: prefs.revisionReminderEnabled,
-                      onChanged: (v) => ref
-                          .read(communityRepositoryProvider)
-                          .updateNotificationPrefs(revisionReminderEnabled: v),
-                    ),
-                    SwitchListTile(
-                      title: Text(l10n.partnerEncouragementLabel),
-                      value: prefs.partnerEncouragementEnabled,
-                      onChanged: (v) => ref
-                          .read(communityRepositoryProvider)
-                          .updateNotificationPrefs(
-                            partnerEncouragementEnabled: v,
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        title: Text(l10n.sessionReminderLabel),
+                        value: prefs.sessionReminderEnabled,
+                        onChanged: (v) => ref
+                            .read(communityRepositoryProvider)
+                            .updateNotificationPrefs(sessionReminderEnabled: v),
+                      ),
+                      SwitchListTile(
+                        title: Text(l10n.revisionReminderLabel),
+                        value: prefs.revisionReminderEnabled,
+                        onChanged: (v) => ref
+                            .read(communityRepositoryProvider)
+                            .updateNotificationPrefs(revisionReminderEnabled: v),
+                      ),
+                      SwitchListTile(
+                        title: Text(l10n.partnerEncouragementLabel),
+                        value: prefs.partnerEncouragementEnabled,
+                        onChanged: (v) => ref
+                            .read(communityRepositoryProvider)
+                            .updateNotificationPrefs(
+                              partnerEncouragementEnabled: v,
+                            ),
+                      ),
+                      ListTile(
+                        title: Text(l10n.quietHoursLabel),
+                        subtitle: Text(
+                          l10n.quietHoursSubtitle(
+                            prefs.quietHoursStart,
+                            prefs.quietHoursEnd,
                           ),
-                    ),
-                    ListTile(
-                      title: Text(l10n.quietHoursLabel),
-                      subtitle: Text(
-                        l10n.quietHoursSubtitle(
-                          prefs.quietHoursStart,
-                          prefs.quietHoursEnd,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
           const SizedBox(height: 36),
           OutlinedButton(
             onPressed: () {
