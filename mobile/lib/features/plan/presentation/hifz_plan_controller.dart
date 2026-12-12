@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/storage/app_database.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/hifz_plan_repository.dart';
 import '../domain/hifz_plan_model.dart';
@@ -59,6 +60,11 @@ class HifzPlanController extends AsyncNotifier<HifzPlanModel?> {
           revisionPreference: revisionPreference,
         );
     state = AsyncData(updated);
+    if (dailyLines != null) {
+      await ref
+          .read(appDatabaseProvider)
+          .setPreference('cached_today_target_json', '');
+    }
   }
 }
 

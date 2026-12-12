@@ -139,7 +139,8 @@ class SessionRepository {
           (apiSurahNumber != null &&
               local.surahId == apiSurahNumber &&
               local.startAyah == apiStartAyah &&
-              local.endAyah == apiEndAyah);
+              local.endAyah == apiEndAyah &&
+              (apiLineRef == null || local.lineReference == apiLineRef));
       if (matchesBackend) {
         final surah = await _quranDb.getSurahByNumber(local.surahId);
         if (surah != null) {

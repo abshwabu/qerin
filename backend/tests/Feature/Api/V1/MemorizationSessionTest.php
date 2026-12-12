@@ -125,30 +125,33 @@ it('advances to the next portion within the same surah before moving to the next
         'is_active' => true,
     ]);
 
-    // Day 1: Ayahs 1-3 of Al-Fatiha
+    // Day 1: Lines 2–4 of Al-Fatiha (3 Medina Mushaf lines: Ayahs 1–4)
     $this->getJson('/api/v1/sessions/today')
         ->assertOk()
         ->assertJsonPath('surah.number', 1)
+        ->assertJsonPath('line_reference', 'Page 1, Lines 2–4')
         ->assertJsonPath('start_ayah', 1)
-        ->assertJsonPath('end_ayah', 3);
+        ->assertJsonPath('end_ayah', 4);
 
     $this->postJson('/api/v1/sessions/complete', [
         'client_session_id' => 'fatiha-p1',
         'surah_id' => $fatiha->id,
         'start_ayah' => 1,
-        'end_ayah' => 3,
+        'end_ayah' => 4,
+        'line_reference' => 'Page 1, Lines 2–4',
         'confirmed_attempted' => true,
         'confirmed_self_tested' => true,
         'recall_quality' => 'strong',
         'completed_at' => now()->subDay()->toIso8601String(),
     ])->assertCreated();
 
-    // Day 2: Should advance to Ayahs 4-6 of Al-Fatiha, NOT Al-Baqarah
+    // Day 2: Should advance to Lines 5–7 of Al-Fatiha (Ayahs 5–7), NOT Al-Baqarah
     $this->getJson('/api/v1/sessions/today')
         ->assertOk()
         ->assertJsonPath('surah.number', 1)
-        ->assertJsonPath('start_ayah', 4)
-        ->assertJsonPath('end_ayah', 6);
+        ->assertJsonPath('line_reference', 'Page 1, Lines 5–7')
+        ->assertJsonPath('start_ayah', 5)
+        ->assertJsonPath('end_ayah', 7);
 });
 
 it('marks today commitment as completed after finishing a session today', function (): void {
@@ -174,4 +177,54 @@ it('marks today commitment as completed after finishing a session today', functi
         ->assertJsonPath('mode', 'completed_today')
         ->assertJsonPath('completed_today', true)
         ->assertJsonPath('surah', null);
+});
+
+it('calculates daily commitment strictly by Medina Mushaf line numbers matching daily_lines', function () {
+    $this->artisan('quran:import')->assertSuccessful();
+
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $baqarah = Surah::where('number', 2)->firstOrFail();
+
+    \App\Models\HifzPlan::create([
+        'user_id' => $user->id,
+        'level' => 'intermediate',
+        'has_teacher' => false,
+        'social_mode' => 'independent',
+        'daily_minutes' => 20,
+        'daily_lines' => 5,
+        'session_time' => 'fajr',
+        'revision_preference' => 'balanced',
+        'starting_surah_id' => $baqarah->id,
+        'pathway_surah_ids' => [$baqarah->id],
+        'is_active' => true,
+    ]);
+
+    // Page 2 of Al-Baqarah has text on lines 3–8; daily_lines=5 must return exact Lines 3–7 (5 lines).
+    $day1 = $this->getJson('/api/v1/sessions/today')
+        ->assertOk()
+        ->assertJsonPath('surah.number', 2)
+        ->assertJsonPath('line_reference', 'Page 2, Lines 3–7')
+        ->assertJsonPath('line_count', 5);
+
+    // Complete Day 1 (dated yesterday so today asks for the next slice).
+    $this->postJson('/api/v1/sessions/complete', [
+        'client_session_id' => 'sess-5lines-day1',
+        'surah_id' => $baqarah->id,
+        'start_ayah' => $day1->json('start_ayah'),
+        'end_ayah' => $day1->json('end_ayah'),
+        'line_reference' => 'Page 2, Lines 3–7',
+        'confirmed_attempted' => true,
+        'confirmed_self_tested' => true,
+        'recall_quality' => 'strong',
+        'completed_at' => now()->subDay()->toIso8601String(),
+    ])->assertCreated();
+
+    // Next day must pick up at Page 2, Line 8 (remaining line on Page 2, even though ayah 2:5 started on line 7).
+    $this->getJson('/api/v1/sessions/today')
+        ->assertOk()
+        ->assertJsonPath('surah.number', 2)
+        ->assertJsonPath('line_reference', 'Page 2, Line 8')
+        ->assertJsonPath('line_count', 1);
 });

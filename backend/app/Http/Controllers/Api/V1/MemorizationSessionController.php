@@ -11,6 +11,7 @@ use App\Http\Resources\Api\V1\SurahResource;
 use App\Models\Ayah;
 use App\Models\MemorizationRecord;
 use App\Models\MemorizationSession;
+use App\Models\MushafLine;
 use App\Models\Portion;
 use App\Models\Surah;
 use App\Services\MilestoneService;
@@ -113,50 +114,134 @@ class MemorizationSessionController extends Controller
             ]);
         }
 
-        // Otherwise pick next unmemorized portion along the user's HifzPlan pathway.
+        // Otherwise pick next unmemorized Medina Mushaf line slice along the user's HifzPlan pathway,
+        // calculated strictly by Medina Mushaf line numbers matching the user's daily_lines commitment.
         $plan = $user->activeHifzPlan()->first();
+        $targetLines = max(1, (int) ($plan?->daily_lines ?? 3));
         $pathwayIds = $plan?->pathway_surah_ids ?? [];
+        if ($pathwayIds === []) {
+            $fallbackId = Surah::query()->where('number', 112)->value('id');
+            if ($fallbackId !== null) {
+                $pathwayIds = [$fallbackId];
+            }
+        }
+
         $memorizedRecordsBySurah = MemorizationRecord::query()
             ->where('user_id', $user->id)
             ->where('status', 'memorized')
             ->get(['surah_id', 'start_ayah', 'end_ayah'])
             ->groupBy('surah_id');
 
-        $portion = null;
+        $completedSessionsBySurah = MemorizationSession::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'completed')
+            ->where('recall_quality', '!=', 'not_memorized')
+            ->get(['surah_id', 'line_reference'])
+            ->groupBy('surah_id');
+
+        $targetSurah = null;
+        $startAyah = 1;
+        $endAyah = 1;
+        $lineReference = null;
+        $lineCount = 0;
+
         foreach ($pathwayIds as $surahId) {
-            $surahRecords = $memorizedRecordsBySurah->get($surahId, collect());
-            $candidates = Portion::query()
-                ->with('surah')
+            $mushafLines = MushafLine::query()
                 ->where('surah_id', $surahId)
-                ->orderBy('sequence_order')
+                ->orderBy('page_number')
+                ->orderBy('line_number')
                 ->get();
 
-            $nextPortion = $candidates->first(function (Portion $candidate) use ($surahRecords): bool {
-                return ! $surahRecords->contains(function (MemorizationRecord $record) use ($candidate): bool {
-                    return $record->start_ayah <= $candidate->start_ayah
-                        && $record->end_ayah >= $candidate->end_ayah;
-                });
-            });
+            if ($mushafLines->isEmpty()) {
+                continue;
+            }
 
-            if ($nextPortion !== null) {
-                $portion = $nextPortion;
-                break;
+            $surahRecords = $memorizedRecordsBySurah->get($surahId, collect());
+            $surahSessions = $completedSessionsBySurah->get($surahId, collect());
+
+            $coveredLineKeys = $this->extractCoveredLineKeys($surahSessions);
+            $surahAyahCount = (int) Surah::query()->where('id', $surahId)->value('ayah_count');
+
+            // If user already memorized the entire surah (e.g. during onboarding), skip it.
+            $fullyMemorized = $surahRecords->contains(
+                fn (MemorizationRecord $r) => $r->start_ayah <= 1 && $r->end_ayah >= $surahAyahCount
+            );
+            if ($fullyMemorized) {
+                continue;
+            }
+
+            $uncovered = $mushafLines->filter(function (MushafLine $line) use ($coveredLineKeys, $surahRecords): bool {
+                $key = "{$line->page_number}:{$line->line_number}";
+                if (isset($coveredLineKeys[$key])) {
+                    return false;
+                }
+
+                // Only fall back to ayah-range records when no line_reference sessions exist for this surah.
+                if ($coveredLineKeys === []) {
+                    foreach ($surahRecords as $record) {
+                        if ($record->start_ayah <= $line->start_ayah_number
+                            && $record->end_ayah >= $line->end_ayah_number) {
+                            return false;
+                        }
+                    }
+                }
+
+                return true;
+            })->values();
+
+            if ($uncovered->isEmpty()) {
+                continue;
+            }
+
+            $firstPage = $uncovered->first()->page_number;
+            $slice = $uncovered
+                ->takeWhile(fn (MushafLine $l) => $l->page_number === $firstPage)
+                ->take($targetLines)
+                ->values();
+
+            $startLineNum = $slice->first()->line_number;
+            $endLineNum = $slice->last()->line_number;
+            $lineCount = $slice->count();
+            $lineReference = $startLineNum === $endLineNum
+                ? "Page {$firstPage}, Line {$startLineNum}"
+                : "Page {$firstPage}, Lines {$startLineNum}–{$endLineNum}";
+            $startAyah = (int) $slice->min('start_ayah_number');
+            $endAyah = (int) $slice->max('end_ayah_number');
+            $targetSurah = Surah::query()->find($surahId);
+            break;
+        }
+
+        if ($targetSurah === null) {
+            $fallbackSurahId = $pathwayIds[0] ?? Surah::query()->where('number', 112)->value('id');
+            $targetSurah = Surah::query()->find($fallbackSurahId);
+            $firstLines = $targetSurah
+                ? MushafLine::query()
+                    ->where('surah_id', $targetSurah->id)
+                    ->orderBy('page_number')
+                    ->orderBy('line_number')
+                    ->get()
+                : collect();
+            if ($firstLines->isNotEmpty()) {
+                $firstPage = $firstLines->first()->page_number;
+                $slice = $firstLines
+                    ->takeWhile(fn (MushafLine $l) => $l->page_number === $firstPage)
+                    ->take($targetLines)
+                    ->values();
+                $startLineNum = $slice->first()->line_number;
+                $endLineNum = $slice->last()->line_number;
+                $lineCount = $slice->count();
+                $lineReference = $startLineNum === $endLineNum
+                    ? "Page {$firstPage}, Line {$startLineNum}"
+                    : "Page {$firstPage}, Lines {$startLineNum}–{$endLineNum}";
+                $startAyah = (int) $slice->min('start_ayah_number');
+                $endAyah = (int) $slice->max('end_ayah_number');
             }
         }
 
-        if ($portion === null) {
-            $fallbackSurahId = $pathwayIds[0] ?? Surah::query()->where('number', 112)->value('id');
-            $portion = Portion::query()
-                ->with('surah')
-                ->where('surah_id', $fallbackSurahId)
-                ->orderBy('sequence_order')
-                ->first();
-        }
-
-        $ayahs = $portion
+        $ayahs = $targetSurah
             ? Ayah::query()
-                ->where('surah_id', $portion->surah_id)
-                ->whereBetween('number_in_surah', [$portion->start_ayah, $portion->end_ayah])
+                ->where('surah_id', $targetSurah->id)
+                ->whereBetween('number_in_surah', [$startAyah, $endAyah])
                 ->orderBy('number_in_surah')
                 ->get()
             : collect();
@@ -164,11 +249,12 @@ class MemorizationSessionController extends Controller
         return response()->json([
             'mode' => 'new',
             'session' => null,
-            'portion_id' => $portion?->id,
-            'surah' => $portion ? new SurahResource($portion->surah) : null,
-            'start_ayah' => $portion?->start_ayah ?? 1,
-            'end_ayah' => $portion?->end_ayah ?? 1,
-            'line_reference' => $portion?->line_reference,
+            'portion_id' => null,
+            'surah' => $targetSurah ? new SurahResource($targetSurah) : null,
+            'start_ayah' => $startAyah,
+            'end_ayah' => $endAyah,
+            'line_reference' => $lineReference,
+            'line_count' => $lineCount,
             'ayahs' => AyahResource::collection($ayahs),
         ]);
     }
@@ -266,6 +352,38 @@ class MemorizationSessionController extends Controller
             'newly_unlocked_milestones' => $unlockedMilestones,
             'duplicate' => false,
         ], 201);
+    }
+
+    /**
+     * Extract covered "page:line" keys from completed session line references
+     * (e.g. "Page 3, Lines 1–5" -> ["3:1", "3:2", "3:3", "3:4", "3:5"]).
+     *
+     * @param  \Illuminate\Support\Collection<int, MemorizationSession>  $sessions
+     * @return array<string, true>
+     */
+    private function extractCoveredLineKeys($sessions): array
+    {
+        $covered = [];
+        foreach ($sessions as $session) {
+            $raw = trim((string) ($session->line_reference ?? ''));
+            if ($raw === '') {
+                continue;
+            }
+            if (preg_match('/^Page\s+(\d+),\s*Lines?\s+(\d+)[–-](\d+)$/iu', $raw, $m)) {
+                $page = (int) $m[1];
+                $start = (int) $m[2];
+                $end = (int) $m[3];
+                for ($ln = $start; $ln <= $end; $ln++) {
+                    $covered["{$page}:{$ln}"] = true;
+                }
+            } elseif (preg_match('/^Page\s+(\d+),\s*Line\s+(\d+)$/iu', $raw, $m)) {
+                $page = (int) $m[1];
+                $ln = (int) $m[2];
+                $covered["{$page}:{$ln}"] = true;
+            }
+        }
+
+        return $covered;
     }
 
     /**
