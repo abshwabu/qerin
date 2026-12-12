@@ -47,13 +47,49 @@ class _RevisionDashboardScreenState
   }
 
   Future<void> _markRevision(RevisionItem item, String quality) async {
-    if (_submittingIds.contains(item.id)) return;
-    setState(() => _submittingIds.add(item.id));
+    final current = _data;
+    if (current == null || _submittingIds.contains(item.id)) return;
+
+    final remainingDue =
+        current.dueToday.where((e) => e.id != item.id).toList();
+    final nextCompletedCount = current.completedTodayCount + 1;
+    final nextRemainingMins = remainingDue.fold<int>(
+      0,
+      (sum, e) => sum + e.estimatedMinutes,
+    );
+    final nextFinished = remainingDue.isEmpty;
+
+    setState(() {
+      _submittingIds.add(item.id);
+      _data = RevisionDashboardData(
+        dueToday: remainingDue,
+        weakPortions: quality == 'weak'
+            ? [
+                item,
+                ...current.weakPortions.where((e) => e.id != item.id),
+              ]
+            : current.weakPortions.where((e) => e.id != item.id).toList(),
+        recentlyMemorized: current.recentlyMemorized,
+        longTerm: current.longTerm,
+        completedTodayCount: nextCompletedCount,
+        dailyCap: current.dailyCap,
+        backlogSpreadDays: nextFinished ? 0 : current.backlogSpreadDays,
+        dailyMinutes: current.dailyMinutes,
+        hifzMinutesBudget: current.hifzMinutesBudget,
+        revisionMinutesBudget: current.revisionMinutesBudget,
+        recommendedMinutes: nextRemainingMins,
+        finishedToday: nextFinished,
+      );
+    });
+
     try {
       await ref
           .read(revisionRepositoryProvider)
           .completeRevision(item: item, quality: quality);
-      await _load();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _data = current);
+      }
     } finally {
       if (mounted) {
         setState(() => _submittingIds.remove(item.id));
@@ -187,10 +223,15 @@ class _RevisionDashboardScreenState
                 ?.copyWith(color: AppColors.offWhite),
           ),
           const SizedBox(height: 14),
-          LinearProgressIndicator(
-            value: progress,
-            backgroundColor: AppColors.deepForestLight,
-            color: AppColors.warmSand,
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: progress),
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedValue, _) => LinearProgressIndicator(
+              value: animatedValue,
+              backgroundColor: AppColors.deepForestLight,
+              color: AppColors.warmSand,
+            ),
           ),
         ],
       ),
